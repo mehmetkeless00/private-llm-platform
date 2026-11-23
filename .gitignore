@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-version
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+*.pem
+kubeconfig*
+
+# ML artifacts (large files: keep out of git, publish to Hugging Face Hub instead)
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.ckpt
+models/
+checkpoints/
+outputs/
+wandb/
+data/raw/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

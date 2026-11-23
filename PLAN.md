@@ -1,0 +1,288 @@
+# PLAN — Private LLM Platform (6 weeks)
+
+**Schedule:** 6 weeks × 6 days × 5 hours. Day 6 of every week is a **buffer day**.
+**GPU days (RunPod):** 🟣 marked. Only 3 planned (W2D3, W4D4, optional W6D3).
+**Rule:** every day ends with something runnable or measurable (✅ line).
+
+## GPU budget
+
+| Session | Day | GPU (suggested) | Est. hours | Est. cost* |
+|---|---|---|---|---|
+| vLLM + quantization benchmarks | W2D3 | 48 GB card (L40S / A6000) or 24 GB (RTX 4090) | 5-6 h | ~5-8 USD |
+| QLoRA training + eval + adapter serving | W4D4 | 24 GB card (RTX 4090 / L4 / A5000) | 5-6 h | ~4-6 USD |
+| Re-run / second training config (if needed) | W4D6 | same | 2-4 h | ~2-4 USD |
+| Live demo recording with vLLM + LoRA (optional) | W6D3 | 24 GB card | 1-2 h | ~1-2 USD |
+| **Planned total** | | | **~13-18 h** | **~15-25 USD** |
+
+\*Check current RunPod prices before each session; numbers are rough. The remaining
+~30-45 USD is a safety margin for mistakes (a forgotten running pod is the #1 risk).
+
+**GPU-day checklist (every time):** scripts tested locally → HF token ready → start pod →
+run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`.
+
+## Sector & dataset decision
+
+- **Primary: real estate.** Fine-tuning task = **listing description → structured JSON**
+  (property type, rooms, area m²/sqft, price, location, features). Fine-tuning shines on
+  format/structure tasks and is measurable (JSON validity, field-level accuracy/F1).
+  Labels can come from the structured columns that public listing datasets (e.g. on
+  Kaggle / Hugging Face) already have next to the free-text description — no expensive
+  teacher model needed.
+- **RAG corpus:** public real-estate documents (lease/sales contract templates, buyer
+  guides, regulations) → question answering with citations.
+- **Fallback if no good listing dataset is found on W4D1:** legal contract clause
+  extraction (CUAD) or financial QA (FinQA). Both have well-known public benchmarks.
+- **Comparison story:** base model vs base + RAG (retrieved few-shot examples) vs
+  fine-tuned adapter, on the same held-out test set.
+
+---
+
+## Week 1 — LLM basics, Ollama, FastAPI (`01-ollama-api/`)
+
+### Day 1 — How LLMs generate text
+- [ ] Concepts: tokens & tokenizers, context window, chat templates, sampling
+      (temperature, top-p, top-k), stop tokens
+- [ ] Call Ollama's REST API with `curl` (`/api/generate`, `/api/chat`), read the timing fields
+- [ ] Python script that sends a prompt and prints tokens/s and time-to-first-token (TTFT)
+- ✅ `scripts/measure.py` prints TTFT and tokens/s for `llama3.2:3b`
+
+### Day 2 — Inference fundamentals & memory math
+- [ ] Concepts: prefill vs decode, KV cache, why decode is memory-bandwidth bound
+- [ ] Memory math: weights = params × bytes/param; KV cache size formula
+- [ ] Quantization intro: GGUF Q4_K_M vs Q8_0; pull `llama3.2:1b` and a Q8 variant of 3B
+- [ ] Benchmark the variants locally (TTFT, tokens/s, RAM) with Day 1 script
+- ✅ `results/local_quant.csv` + a short table in `NOTES.md` with your memory-math predictions vs measured
+
+### Day 3 — FastAPI service over Ollama
+- [ ] Project setup (`pyproject.toml`, venv, ruff), settings via env vars
+- [ ] `POST /chat` with pydantic request/response models, async `httpx` client
+- [ ] `GET /health` that also checks Ollama reachability
+- ✅ `curl localhost:8000/chat` returns a model answer
+
+### Day 4 — Streaming, errors, tests
+- [ ] Streaming responses (SSE) end-to-end
+- [ ] Timeouts, retries, mapping upstream errors to proper HTTP codes
+- [ ] pytest with a mocked Ollama (`respx`), structured JSON logging
+- ✅ Streaming works in terminal; `pytest` green
+
+### Day 5 — OpenAI-compatible API, metrics, load test  🏁 Milestone 1
+- [ ] `POST /v1/chat/completions` (OpenAI-compatible shape) so any OpenAI client works
+- [ ] Simple API-key auth (header check) as a first auth step
+- [ ] Prometheus `/metrics`: request count, latency histogram, TTFT, output tokens/s
+- [ ] Async load-test script (concurrency 1/2/4/8); observe `OLLAMA_NUM_PARALLEL` effect
+- ✅ Load-test table (p50/p95 latency vs concurrency) in `01-ollama-api/README.md`
+- [ ] Milestone interview (3 questions)
+
+### Day 6 — Buffer + GPU-day prep
+- [ ] Catch up on anything unfinished
+- [ ] Create RunPod + Hugging Face accounts and an HF access token
+- [ ] Request access to `meta-llama/Llama-3.2-3B-Instruct` (and any other gated models) on
+      Hugging Face **now** — approval can take time and W4 depends on it
+- [ ] Weekly recap in `NOTES.md`
+
+---
+
+## Week 2 — vLLM & quantization (`02-vllm-benchmark/`)
+
+### Day 1 — vLLM concepts + benchmark design
+- [ ] Concepts: PagedAttention, continuous batching, prefix caching, key flags
+      (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--quantization`)
+- [ ] Quantization methods: FP16/BF16 vs AWQ vs GPTQ (INT4 weight-only), FP8; Marlin kernels
+- [ ] Pick a 7-8B instruct model that has official/trusted FP16, AWQ and GPTQ checkpoints
+- [ ] Write `BENCHMARK_PLAN.md`: metrics (TTFT, ITL/TPOT, output tok/s, req/s, p50/p95,
+      GPU memory), concurrency levels (1, 8, 32, 64), input/output lengths, quality check
+- ✅ Benchmark plan committed; model IDs verified on Hugging Face
+
+### Day 2 — Make the GPU day boring (local dry run)
+- [ ] `run_all.sh`: for each variant → start vLLM → wait for health → run `vllm bench serve`
+      → run quality subset (`lm-eval` small subset, e.g. GSM8K 200 samples) → stop server
+- [ ] Results collector → `results/*.json` → `results/summary.csv`
+- [ ] Plot script (matplotlib) tested with fake data
+- [ ] Dry run the load/quality parts against Ollama's OpenAI-compatible endpoint locally
+- ✅ Whole pipeline runs locally end-to-end against Ollama
+
+### Day 3 — 🟣 GPU DAY: vLLM benchmarks
+- [ ] Start pod (vLLM image), set HF token, download the 3 checkpoints
+- [ ] Run FP16 → AWQ → GPTQ benchmarks + quality subset
+- [ ] Bonus if time: try `--enable-prefix-caching` / different `--max-num-seqs`
+- [ ] Copy results off, **terminate the pod**, log cost
+- ✅ `results/` contains raw JSON for all 3 variants
+
+### Day 4 — Analysis & write-up  🏁 Milestone 2
+- [ ] Plots: throughput vs concurrency, TTFT/ITL p95 vs concurrency, memory, quality
+- [ ] `02-vllm-benchmark/README.md`: setup, tables, plots, conclusions & recommendations
+      ("which variant would I deploy and why"), comparison with local Ollama numbers
+- ✅ Published benchmark report with plots
+- [ ] Milestone interview (3 questions)
+
+### Day 5 — RAG foundations
+- [ ] Install Colima + Docker CLI (limit VM to ~3 GB RAM); run Qdrant container
+- [ ] Concepts: embeddings, cosine similarity, chunking, vector index (HNSW)
+- [ ] Pick a local embedding model (Ollama `nomic-embed-text` or a small sentence-transformers model)
+- [ ] Script: embed 20 sentences, store in Qdrant, run similarity queries
+- ✅ Query returns sensible nearest neighbours from Qdrant
+
+### Day 6 — Buffer
+- [ ] Catch up; collect the RAG corpus (real-estate PDFs/text, ~20-50 documents)
+- [ ] Weekly recap in `NOTES.md`
+
+---
+
+## Week 3 — RAG service with evaluation (`03-rag-service/`)
+
+### Day 1 — Ingestion
+- [ ] Parse PDF/text (pypdf or similar), chunking (size/overlap), metadata (doc, page, chunk id)
+- [ ] `POST /documents` upload endpoint → chunk → embed → upsert into Qdrant
+- ✅ Upload a PDF and see its chunks in the Qdrant dashboard
+
+### Day 2 — Retrieval + cited answers
+- [ ] `POST /ask`: retrieve top-k → prompt with numbered sources → answer with `[1]`-style citations
+- [ ] Response includes sources (doc name, page, snippet); "I don't know" when retrieval is weak
+- ✅ `/ask` returns an answer with correct, clickable sources
+
+### Day 3 — Evaluation set & retrieval metrics
+- [ ] Hand-write 40-50 questions with gold answers and gold source chunks/pages
+- [ ] Eval script: hit@k, MRR for retrieval; save to `results/`
+- ✅ Baseline retrieval metrics table
+
+### Day 4 — Improve & measure
+- [ ] Experiments: chunk size, top-k, hybrid search (dense + BM25/sparse), small reranker
+- [ ] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation)
+- ✅ Comparison table: baseline vs each improvement
+
+### Day 5 — Hardening  🏁 Milestone 3
+- [ ] Tests, `docker-compose.yml` (rag-service + Qdrant), `.env.example`
+- [ ] `03-rag-service/README.md` with architecture sketch and eval results
+- ✅ `docker compose up` → upload → ask works from a clean checkout
+- [ ] Milestone interview (3 questions)
+
+### Day 6 — Buffer
+- [ ] Catch up; weekly recap in `NOTES.md`
+
+---
+
+## Week 4 — Fine-tuning with LoRA/QLoRA (`04-fine-tuning/`)
+
+### Day 1 — Concepts + dataset decision
+- [ ] Concepts: full fine-tuning vs LoRA vs QLoRA, rank/alpha/target modules,
+      loss masking (train on completions only), overfitting, **when to fine-tune vs RAG**
+- [ ] Find and inspect candidate real-estate listing datasets; decide (or switch to fallback)
+- [ ] Base model: `Llama-3.2-3B-Instruct` (same family as local Ollama model) — cheap to train and serve
+- ✅ Dataset chosen, `DATASET.md` documents source, license, size, task definition
+
+### Day 2 — Dataset preparation + baseline
+- [ ] Clean, dedupe, build chat-format examples (system/user/assistant JSON), token-length stats
+- [ ] Split train / val / test (held-out test ~200 examples, never trained on)
+- [ ] Eval script against any OpenAI-compatible endpoint: JSON validity, field-level accuracy/F1
+- [ ] Baseline: base model via Ollama on the test set (zero-shot)
+- ✅ `data/*.jsonl` + baseline metrics in `results/baseline.json`
+
+### Day 3 — Training pipeline dry run (local, CPU/MPS)
+- [ ] Training script (Unsloth on GPU; TRL `SFTTrainer` + PEFT path for the local dry run)
+- [ ] Dry run a few steps with a tiny model (e.g. SmolLM2-135M) on the laptop to catch bugs
+- [ ] "Base + RAG" variant: retrieve similar training examples as few-shot context; evaluate locally
+- [ ] Pod script: install → train → save adapter → push to HF Hub (private) → start vLLM with `--enable-lora` → run eval
+- ✅ Dry run produces an adapter; base+RAG metrics in `results/`
+
+### Day 4 — 🟣 GPU DAY: train, evaluate, serve
+- [ ] QLoRA training run (watch train/val loss), push adapter to HF Hub
+- [ ] Serve base + adapter with vLLM (`--enable-lora --lora-modules`), run eval for base vs fine-tuned
+- [ ] Bonus if time: merge + export GGUF to run the fine-tuned model in local Ollama
+- [ ] Copy results off, **terminate the pod**, log cost
+- ✅ Metrics: base vs base+RAG vs fine-tuned on the same test set
+
+### Day 5 — Analysis & write-up  🏁 Milestone 4
+- [ ] Error analysis: which fields improved, failure examples, overfitting signs
+- [ ] `04-fine-tuning/README.md`: dataset, training config, loss curves, results table, cost, "fine-tune vs RAG" conclusion
+- ✅ Published fine-tuning report
+- [ ] Milestone interview (3 questions)
+
+### Day 6 — Buffer (or 🟣 second training run if Day 4 failed/underperformed)
+- [ ] Catch up; weekly recap in `NOTES.md`
+
+---
+
+## Week 5 — Platform: Kubernetes, GitOps, monitoring, auth (`05-platform/`)
+
+### Day 1 — Containers & local cluster
+- [ ] Production Dockerfiles (multi-stage, non-root, slim) for `01-ollama-api` and `03-rag-service`
+- [ ] k3d single-node cluster; services reach Ollama on the host via `host.k3d.internal`
+- [ ] Memory budget check (`docker stats`, `kubectl top`)
+- ✅ Both services run in k3d and answer via `kubectl port-forward`
+
+### Day 2 — Helm
+- [ ] Helm chart(s) for the services: Deployment, Service, ConfigMap, Secret, probes, resources
+- [ ] Qdrant via its official Helm chart with a PVC
+- ✅ `helm install` brings up the full app stack in k3d
+
+### Day 3 — GitOps with ArgoCD + CI
+- [ ] GitHub Actions: build & push images to GHCR on push to `main`
+- [ ] ArgoCD (minimal install) with an app-of-apps pointing at `05-platform/`
+- ✅ Change a value in git → ArgoCD syncs it to the cluster
+
+### Day 4 — Monitoring
+- [ ] Prometheus + Grafana (trimmed `kube-prometheus-stack`: no Alertmanager HA, low retention)
+- [ ] ServiceMonitors for the services; Grafana dashboard: RPS, p95 latency, TTFT, tokens/s, errors
+- [ ] One alert rule (e.g. p95 latency or error rate)
+- [ ] *Only if RAM allows:* lightweight logging — Grafana Loki (single-binary, low retention)
+      + Grafana Alloy shipping the services' structured JSON logs; query them in Grafana
+- ✅ Dashboard screenshot under load (reuse Week 1 load-test script)
+
+### Day 5 — Gateway, auth & rate limiting  🏁 Milestone 5
+- [ ] LiteLLM proxy (+ small Postgres) as the single OpenAI-compatible entry point
+- [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up)
+- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana
+- ✅ No key → 401; over limit → 429; valid key → answer
+- [ ] Milestone interview (3 questions)
+
+### Day 6 — Buffer
+- [ ] Catch up; weekly recap in `NOTES.md`
+
+---
+
+## Week 6 — Integration & portfolio
+
+### Day 1 — End-to-end integration
+- [ ] RAG service calls the model through LiteLLM (one gateway for everything)
+- [ ] `e2e.sh`: create key → upload document → ask question → check Grafana metrics
+- [ ] Secrets handling note (k8s Secrets now; Sealed Secrets / External Secrets as next step)
+- ✅ `e2e.sh` passes on a fresh `k3d` cluster
+
+### Day 2 — Architecture & README
+- [ ] Architecture diagram (Mermaid or Excalidraw) — data never leaves the company boundary
+- [ ] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost
+- ✅ README reviewed and pushed
+
+### Day 3 — Demo video (🟣 optional 1-2 h GPU for the live vLLM + LoRA part)
+- [ ] Write a 3-5 min demo script
+- [ ] Record: upload doc → cited answer → fine-tuned extraction → Grafana → rate limit 429
+- ✅ Demo video uploaded (YouTube unlisted / LinkedIn) and linked in README
+
+### Day 4 — Polish
+- [ ] Code cleanup, lint + tests in GitHub Actions, per-phase READMEs consistent
+- [ ] Tag `v1.0`
+- ✅ CI green, release tagged
+
+### Day 5 — LinkedIn & interview prep  🏁 Final milestone
+- [ ] LinkedIn post (problem, what you built, 2-3 numbers, link to repo + video)
+- [ ] 3-4 CV bullet points with measured results
+- [ ] Final mock interview across all phases
+- ✅ Post published
+
+### Day 6 — Buffer / wrap-up
+- [ ] Final recap in `NOTES.md`, list of next steps (multi-GPU, autoscaling, guardrails, EFK/Loki)
+
+---
+
+## Risks & mitigations
+
+- **8 GB RAM in Week 5** is the tightest point: Colima VM + k3d + Qdrant + ArgoCD +
+  Prometheus/Grafana + LiteLLM + Postgres, while Ollama runs on the host. Mitigation:
+  trimmed charts, low resource requests, scale down what you are not using that day,
+  run Ollama with the 1B model during platform work if needed.
+- **GPU days have no slack inside the day.** Mitigation: local dry runs (W2D2, W4D3);
+  W4D6 is the reserve GPU day.
+- **Dataset quality** may force a sector switch on W4D1 (fallbacks listed above).
+- **LLM-as-judge with a 3B model is unreliable.** Rely on retrieval metrics and
+  citation checks; treat judge scores as indicative only.
+- **Week 5, Day 5** (LiteLLM + Postgres + keys + limits) is dense; it may spill into the buffer.
