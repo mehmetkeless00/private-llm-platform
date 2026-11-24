@@ -44,6 +44,10 @@ NOTES.md             daily learning log (written by the owner)
    Ask in Turkish, wait for answers, then give feedback including how a strong
    interview answer would sound (key terms in English).
 6. Keep `PLAN.md` checkboxes in sync when the owner confirms a task is done.
+7. **Go slowly, one concept at a time.** Explain a single concept in simple Turkish,
+   then give one small hands-on experiment for it, and **stop and wait** for the
+   owner's result before moving to the next concept. Never bundle several concepts
+   or experiments into one message.
 
 ## Hardware and cost constraints
 

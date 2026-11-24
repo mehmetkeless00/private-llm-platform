@@ -40,7 +40,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ## Week 1 — LLM basics, Ollama, FastAPI (`01-ollama-api/`)
 
 ### Day 1 — How LLMs generate text
-- [ ] Concepts: tokens & tokenizers, context window, chat templates, sampling
+- [x] Concepts: tokens & tokenizers, context window, chat templates, sampling
       (temperature, top-p, top-k), stop tokens
 - [ ] Call Ollama's REST API with `curl` (`/api/generate`, `/api/chat`), read the timing fields
 - [ ] Python script that sends a prompt and prints tokens/s and time-to-first-token (TTFT)
