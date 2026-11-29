@@ -3,8 +3,8 @@ import os
 from collections.abc import AsyncIterator
 
 import httpx
-from fastapi import FastAPI, Response
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 # Where Ollama runs. Overridable so the same code works on the host, in Docker and in k3d.
@@ -37,6 +37,18 @@ def build_payload(message: str, stream: bool) -> dict:
         "stream": stream,
         "options": {"num_ctx": NUM_CTX, "num_predict": MAX_OUTPUT_TOKENS},
     }
+
+
+@app.exception_handler(httpx.HTTPError)
+async def upstream_error(request: Request, exc: httpx.HTTPError) -> JSONResponse:
+    """Map Ollama failures to gateway status codes instead of a generic 500."""
+    if isinstance(exc, httpx.TimeoutException):
+        status, message = 504, "model backend timed out"
+    elif isinstance(exc, httpx.HTTPStatusError):
+        status, message = 502, f"model backend returned HTTP {exc.response.status_code}"
+    else:  # connection refused, DNS failure, ...
+        status, message = 503, "model backend unavailable"
+    return JSONResponse(status_code=status, content={"error": message})
 
 
 def sse(data: dict, event: str | None = None) -> str:
@@ -76,24 +88,40 @@ async def chat(request: ChatRequest) -> ChatResponse:
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
     payload = build_payload(request.message, True)
 
+    # Connect to Ollama BEFORE returning the response: once the 200 headers are sent,
+    # the status code can no longer change. Errors here go to upstream_error (503/504/502).
+    client = httpx.AsyncClient(timeout=120)
+    try:
+        upstream = await client.send(
+            client.build_request("POST", f"{OLLAMA_URL}/api/chat", json=payload), stream=True
+        )
+        upstream.raise_for_status()
+    except httpx.HTTPError:
+        await client.aclose()
+        raise
+
     async def events() -> AsyncIterator[str]:
-        # The HTTP client lives inside the generator: it must stay open until the last token.
-        async with httpx.AsyncClient(timeout=120) as client:
-            async with client.stream("POST", f"{OLLAMA_URL}/api/chat", json=payload) as r:
-                async for line in r.aiter_lines():
-                    if not line:
-                        continue
-                    chunk = json.loads(line)
-                    if chunk.get("done"):
-                        yield sse(
-                            {
-                                "prompt_tokens": chunk["prompt_eval_count"],
-                                "completion_tokens": chunk["eval_count"],
-                                "done_reason": chunk.get("done_reason"),
-                            },
-                            event="done",
-                        )
-                        break
-                    yield sse({"token": chunk["message"]["content"]})
+        try:
+            async for line in upstream.aiter_lines():
+                if not line:
+                    continue
+                chunk = json.loads(line)
+                if chunk.get("done"):
+                    yield sse(
+                        {
+                            "prompt_tokens": chunk["prompt_eval_count"],
+                            "completion_tokens": chunk["eval_count"],
+                            "done_reason": chunk.get("done_reason"),
+                        },
+                        event="done",
+                    )
+                    break
+                yield sse({"token": chunk["message"]["content"]})
+        except httpx.HTTPError:
+            # Failure mid-stream: headers are already sent, so report it as an SSE event.
+            yield sse({"error": "model backend failed during streaming"}, event="error")
+        finally:
+            await upstream.aclose()
+            await client.aclose()
 
     return StreamingResponse(events(), media_type="text/event-stream")
