@@ -47,22 +47,22 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ `scripts/measure.py` prints TTFT and tokens/s for `llama3.2:3b`
 
 ### Day 2 — Inference fundamentals & memory math
-- [ ] Concepts: prefill vs decode, KV cache, why decode is memory-bandwidth bound
-- [ ] Memory math: weights = params × bytes/param; KV cache size formula
+- [x] Concepts: prefill vs decode, KV cache, why decode is memory-bandwidth bound
+- [x] Memory math: weights = params × bytes/param; KV cache size formula
 - [ ] Quantization intro: GGUF Q4_K_M vs Q8_0; pull `llama3.2:1b` and a Q8 variant of 3B
 - [ ] Benchmark the variants locally (TTFT, tokens/s, RAM) with Day 1 script
 - ✅ `results/local_quant.csv` + a short table in `NOTES.md` with your memory-math predictions vs measured
 
 ### Day 3 — FastAPI service over Ollama
-- [ ] Project setup (`pyproject.toml`, venv, ruff), settings via env vars
-- [ ] `POST /chat` with pydantic request/response models, async `httpx` client
-- [ ] `GET /health` that also checks Ollama reachability
+- [x] Project setup (`pyproject.toml`, venv), settings via env vars (ruff moved to Day 4)
+- [x] `POST /chat` with pydantic request/response models, async `httpx` client
+- [x] `GET /health` that also checks Ollama reachability
 - ✅ `curl localhost:8000/chat` returns a model answer
 
 ### Day 4 — Streaming, errors, tests
 - [ ] Streaming responses (SSE) end-to-end
 - [ ] Timeouts, retries, mapping upstream errors to proper HTTP codes
-- [ ] pytest with a mocked Ollama (`respx`), structured JSON logging
+- [ ] pytest with a mocked Ollama (`respx`), structured JSON logging, ruff (lint + format)
 - ✅ Streaming works in terminal; `pytest` green
 
 ### Day 5 — OpenAI-compatible API, metrics, load test  🏁 Milestone 1
