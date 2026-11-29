@@ -1,0 +1,16 @@
+[project]
+name = "ollama-api"
+version = "0.1.0"
+description = "FastAPI service in front of a local Ollama model"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "httpx",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "respx", "ruff"]
+
+[tool.ruff]
+line-length = 100
