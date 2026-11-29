@@ -42,8 +42,8 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 1 — How LLMs generate text
 - [x] Concepts: tokens & tokenizers, context window, chat templates, sampling
       (temperature, top-p, top-k), stop tokens
-- [ ] Call Ollama's REST API with `curl` (`/api/generate`, `/api/chat`), read the timing fields
-- [ ] Python script that sends a prompt and prints tokens/s and time-to-first-token (TTFT)
+- [x] Call Ollama's REST API with `curl` (`/api/generate`, `/api/chat`), read the timing fields
+- [x] Python script that sends a prompt and prints tokens/s and time-to-first-token (TTFT)
 - ✅ `scripts/measure.py` prints TTFT and tokens/s for `llama3.2:3b`
 
 ### Day 2 — Inference fundamentals & memory math
