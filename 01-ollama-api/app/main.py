@@ -5,12 +5,14 @@ from collections.abc import AsyncIterator
 
 import httpx
 from fastapi import Depends, FastAPI, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from app import openai_api
 from app.auth import AuthError, require_api_key
 from app.log import log_event
+from app.metrics import HTTP_LATENCY, HTTP_REQUESTS, LLM_UPSTREAM_ERRORS, observe_generation
 from app.ollama import MODEL, OLLAMA_URL, OllamaStream, chat_payload, complete
 
 app = FastAPI(title="Ollama API")
@@ -21,15 +23,21 @@ __all__ = ["app", "OLLAMA_URL"]
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    """One log line per request. For streaming, duration is until headers are sent."""
+    """One log line and HTTP metrics per request. For streaming, duration = until headers."""
     start = time.perf_counter()
     response = await call_next(request)
+    duration = time.perf_counter() - start
+    # Route template ("/v1/chat/completions"), not the raw URL: random 404 paths must not
+    # create new time series (label cardinality explosion).
+    route = getattr(request.scope.get("route"), "path", "unmatched")
+    HTTP_REQUESTS.labels(request.method, route, str(response.status_code)).inc()
+    HTTP_LATENCY.labels(route).observe(duration)
     log_event(
         "request",
         method=request.method,
         path=request.url.path,
         status=response.status_code,
-        duration_ms=round((time.perf_counter() - start) * 1000, 1),
+        duration_ms=round(duration * 1000, 1),
     )
     return response
 
@@ -59,6 +67,7 @@ async def upstream_error(request: Request, exc: httpx.HTTPError) -> JSONResponse
         status, message = 502, f"model backend returned HTTP {exc.response.status_code}"
     else:  # connection refused, DNS failure, ...
         status, message = 503, "model backend unavailable"
+    LLM_UPSTREAM_ERRORS.labels(type(exc).__name__).inc()
     log_event(
         "upstream_error",
         level=logging.WARNING,
@@ -91,6 +100,12 @@ async def health(response: Response) -> dict:
     return {"status": "ok", "ollama": "reachable"}
 
 
+@app.get("/metrics", include_in_schema=False)
+async def metrics() -> PlainTextResponse:
+    """Prometheus scrape endpoint. Public like /health; keep it on the internal network."""
+    return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 # --- Simple API: one message in, one answer out ------------------------------------------
 
 
@@ -112,6 +127,7 @@ def user_message(text: str) -> list[dict]:
 @app.post("/chat", dependencies=[Depends(require_api_key)])
 async def chat(request: ChatRequest) -> ChatResponse:
     data = await complete(chat_payload(user_message(request.message), stream=False))
+    observe_generation("/chat", data)
     # Log sizes, never the prompt or answer text: user data must not leak into logs.
     log_event(
         "chat_completed",
@@ -141,6 +157,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                 if ttft is None and chunk.get("message", {}).get("content"):
                     ttft = time.perf_counter() - start
                 if chunk.get("done"):
+                    observe_generation("/chat/stream", chunk, ttft)
                     log_event(
                         "stream_completed",
                         endpoint="/chat/stream",
@@ -165,5 +182,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
             # Failure mid-stream: headers are already sent, so report it as an SSE event.
             log_event("stream_failed", level=logging.WARNING, error_type=type(exc).__name__)
             yield sse({"error": "model backend failed during streaming"}, event="error")
+        finally:
+            await stream.aclose()
 
     return StreamingResponse(events(), media_type="text/event-stream")

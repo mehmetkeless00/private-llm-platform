@@ -6,6 +6,8 @@ from collections.abc import AsyncIterator
 
 import httpx
 
+from app.metrics import LLM_IN_FLIGHT
+
 # Where Ollama runs. Overridable so the same code works on the host, in Docker and in k3d.
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 MODEL = os.getenv("MODEL", "llama3.2:3b")
@@ -44,9 +46,10 @@ def chat_payload(
 
 async def complete(payload: dict) -> dict:
     """Non-streaming call. httpx errors propagate to the app's upstream_error handler."""
-    async with ollama_client() as client:
-        r = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
-        r.raise_for_status()
+    with LLM_IN_FLIGHT.track_inprogress():
+        async with ollama_client() as client:
+            r = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
+            r.raise_for_status()
     return r.json()
 
 
@@ -55,17 +58,20 @@ class OllamaStream:
 
     1. `await OllamaStream.open(payload)` connects BEFORE the HTTP response starts, so
        connection errors can still become a 503/504/502 status code.
-    2. `async for chunk in stream.chunks()` yields Ollama's JSON chunks and always closes
-       the connection at the end.
+    2. `async for chunk in stream.chunks()` yields Ollama's JSON chunks.
+    3. `await stream.aclose()` in the caller's `finally`: also runs when the client
+       disconnects mid-stream, so the Ollama connection and the in-flight gauge never leak.
     """
 
     def __init__(self, client: httpx.AsyncClient, upstream: httpx.Response):
         self._client = client
         self._upstream = upstream
+        self._closed = False
 
     @classmethod
     async def open(cls, payload: dict) -> "OllamaStream":
         client = ollama_client()
+        LLM_IN_FLIGHT.inc()  # decremented when the stream is closed (or fails to open)
         try:
             upstream = await client.send(
                 client.build_request("POST", f"{OLLAMA_URL}/api/chat", json=payload),
@@ -73,15 +79,20 @@ class OllamaStream:
             )
             upstream.raise_for_status()
         except httpx.HTTPError:
+            LLM_IN_FLIGHT.dec()
             await client.aclose()
             raise
         return cls(client, upstream)
 
     async def chunks(self) -> AsyncIterator[dict]:
-        try:
-            async for line in self._upstream.aiter_lines():
-                if line:
-                    yield json.loads(line)
-        finally:
-            await self._upstream.aclose()
-            await self._client.aclose()
+        async for line in self._upstream.aiter_lines():
+            if line:
+                yield json.loads(line)
+
+    async def aclose(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        LLM_IN_FLIGHT.dec()
+        await self._upstream.aclose()
+        await self._client.aclose()

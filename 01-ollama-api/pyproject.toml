@@ -7,10 +7,15 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "httpx",
+    "prometheus-client",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "respx", "ruff"]
+# openai: only for scripts/openai_client_demo.py (proves OpenAI-SDK compatibility)
+dev = ["pytest", "respx", "ruff", "openai"]
+
+[tool.setuptools]
+packages = ["app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

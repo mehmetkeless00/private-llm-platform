@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import require_api_key
 from app.log import log_event
+from app.metrics import observe_generation
 from app.ollama import MAX_OUTPUT_TOKENS, MODEL, OllamaStream, chat_payload, complete
 
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)])
@@ -82,6 +83,7 @@ async def chat_completions(request: ChatCompletionRequest):
         "completion_tokens": data["eval_count"],
         "total_tokens": data["prompt_eval_count"] + data["eval_count"],
     }
+    observe_generation("/v1/chat/completions", data)
     log_event("chat_completed", endpoint="/v1/chat/completions", model=MODEL, **usage)
     return {
         "id": completion_id,
@@ -119,6 +121,7 @@ async def _stream(payload: dict, completion_id: str, created: int) -> StreamingR
         try:
             async for c in stream.chunks():
                 if c.get("done"):
+                    observe_generation("/v1/chat/completions", c, ttft)
                     log_event(
                         "stream_completed",
                         endpoint="/v1/chat/completions",
@@ -140,6 +143,8 @@ async def _stream(payload: dict, completion_id: str, created: int) -> StreamingR
             log_event("stream_failed", level=logging.WARNING, error_type=type(exc).__name__)
             body = {"error": {"message": "model backend failed during streaming"}}
             yield f"data: {json.dumps(body)}\n\n"
+        finally:
+            await stream.aclose()
         yield "data: [DONE]\n\n"  # OpenAI's end-of-stream marker
 
     return StreamingResponse(events(), media_type="text/event-stream")
