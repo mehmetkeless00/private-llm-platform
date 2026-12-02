@@ -1,11 +1,15 @@
 import json
+import logging
 import os
+import time
 from collections.abc import AsyncIterator
 
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
+
+from app.log import log_event
 
 # Where Ollama runs. Overridable so the same code works on the host, in Docker and in k3d.
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
@@ -22,6 +26,21 @@ TIMEOUT = httpx.Timeout(120, connect=2)
 CONNECT_RETRIES = 2
 
 app = FastAPI(title="Ollama API")
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """One log line per request. For streaming, duration is until headers are sent."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    log_event(
+        "request",
+        method=request.method,
+        path=request.url.path,
+        status=response.status_code,
+        duration_ms=round((time.perf_counter() - start) * 1000, 1),
+    )
+    return response
 
 
 def ollama_client() -> httpx.AsyncClient:
@@ -59,6 +78,13 @@ async def upstream_error(request: Request, exc: httpx.HTTPError) -> JSONResponse
         status, message = 502, f"model backend returned HTTP {exc.response.status_code}"
     else:  # connection refused, DNS failure, ...
         status, message = 503, "model backend unavailable"
+    log_event(
+        "upstream_error",
+        level=logging.WARNING,
+        path=request.url.path,
+        status=status,
+        error_type=type(exc).__name__,
+    )
     return JSONResponse(status_code=status, content={"error": message})
 
 
@@ -87,6 +113,13 @@ async def chat(request: ChatRequest) -> ChatResponse:
         r = await client.post(f"{OLLAMA_URL}/api/chat", json=build_payload(request.message, False))
         r.raise_for_status()
     data = r.json()
+    # Log sizes, never the prompt or answer text: user data must not leak into logs.
+    log_event(
+        "chat_completed",
+        model=data["model"],
+        prompt_tokens=data["prompt_eval_count"],
+        completion_tokens=data["eval_count"],
+    )
     return ChatResponse(
         answer=data["message"]["content"],
         model=data["model"],
@@ -98,6 +131,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
 @app.post("/chat/stream")
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
     payload = build_payload(request.message, True)
+    start = time.perf_counter()
 
     # Connect to Ollama BEFORE returning the response: once the 200 headers are sent,
     # the status code can no longer change. Errors here go to upstream_error (503/504/502).
@@ -112,12 +146,24 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
         raise
 
     async def events() -> AsyncIterator[str]:
+        ttft = None
         try:
             async for line in upstream.aiter_lines():
                 if not line:
                     continue
                 chunk = json.loads(line)
+                if ttft is None and chunk.get("message", {}).get("content"):
+                    ttft = time.perf_counter() - start
                 if chunk.get("done"):
+                    log_event(
+                        "stream_completed",
+                        model=MODEL,
+                        prompt_tokens=chunk["prompt_eval_count"],
+                        completion_tokens=chunk["eval_count"],
+                        ttft_ms=round(ttft * 1000, 1) if ttft is not None else None,
+                        total_ms=round((time.perf_counter() - start) * 1000, 1),
+                        done_reason=chunk.get("done_reason"),
+                    )
                     yield sse(
                         {
                             "prompt_tokens": chunk["prompt_eval_count"],
@@ -128,8 +174,9 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                     )
                     break
                 yield sse({"token": chunk["message"]["content"]})
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
             # Failure mid-stream: headers are already sent, so report it as an SSE event.
+            log_event("stream_failed", level=logging.WARNING, error_type=type(exc).__name__)
             yield sse({"error": "model backend failed during streaming"}, event="error")
         finally:
             await upstream.aclose()

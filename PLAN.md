@@ -60,9 +60,9 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ `curl localhost:8000/chat` returns a model answer
 
 ### Day 4 — Streaming, errors, tests
-- [ ] Streaming responses (SSE) end-to-end
-- [ ] Timeouts, retries, mapping upstream errors to proper HTTP codes
-- [ ] pytest with a mocked Ollama (`respx`), structured JSON logging, ruff (lint + format)
+- [x] Streaming responses (SSE) end-to-end
+- [x] Timeouts, retries, mapping upstream errors to proper HTTP codes
+- [x] pytest with a mocked Ollama (`respx`), structured JSON logging, ruff (lint + format)
 - ✅ Streaming works in terminal; `pytest` green
 
 ### Day 5 — OpenAI-compatible API, metrics, load test  🏁 Milestone 1
