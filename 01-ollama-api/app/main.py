@@ -15,7 +15,18 @@ MODEL = os.getenv("MODEL", "llama3.2:3b")
 NUM_CTX = 2048
 MAX_OUTPUT_TOKENS = 512
 
+# Generation can take long, but connecting must be fast.
+TIMEOUT = httpx.Timeout(120, connect=2)
+# Retry only failed connections (the request never reached Ollama). Never retry timeouts
+# or HTTP errors: the model may already be generating, so a retry would double the load.
+CONNECT_RETRIES = 2
+
 app = FastAPI(title="Ollama API")
+
+
+def ollama_client() -> httpx.AsyncClient:
+    transport = httpx.AsyncHTTPTransport(retries=CONNECT_RETRIES)
+    return httpx.AsyncClient(transport=transport, timeout=TIMEOUT)
 
 
 class ChatRequest(BaseModel):
@@ -72,7 +83,7 @@ async def health(response: Response) -> dict:
 
 @app.post("/chat")
 async def chat(request: ChatRequest) -> ChatResponse:
-    async with httpx.AsyncClient(timeout=120) as client:
+    async with ollama_client() as client:
         r = await client.post(f"{OLLAMA_URL}/api/chat", json=build_payload(request.message, False))
         r.raise_for_status()
     data = r.json()
@@ -90,7 +101,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
     # Connect to Ollama BEFORE returning the response: once the 200 headers are sent,
     # the status code can no longer change. Errors here go to upstream_error (503/504/502).
-    client = httpx.AsyncClient(timeout=120)
+    client = ollama_client()
     try:
         upstream = await client.send(
             client.build_request("POST", f"{OLLAMA_URL}/api/chat", json=payload), stream=True
