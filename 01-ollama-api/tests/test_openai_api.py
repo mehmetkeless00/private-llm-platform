@@ -8,8 +8,9 @@ import respx
 from fastapi.testclient import TestClient
 
 from app.main import OLLAMA_URL, app
+from tests.conftest import AUTH
 
-client = TestClient(app)
+client = TestClient(app, headers=AUTH)
 
 
 @pytest.fixture

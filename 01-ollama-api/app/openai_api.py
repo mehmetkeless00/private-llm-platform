@@ -11,14 +11,15 @@ from collections.abc import AsyncIterator
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.auth import require_api_key
 from app.log import log_event
 from app.ollama import MAX_OUTPUT_TOKENS, MODEL, OllamaStream, chat_payload, complete
 
-router = APIRouter(prefix="/v1")
+router = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)])
 
 
 class Message(BaseModel):

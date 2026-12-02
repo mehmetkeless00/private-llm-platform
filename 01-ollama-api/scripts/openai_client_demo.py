@@ -1,8 +1,11 @@
 """Use the official OpenAI SDK against our private service: only base_url changes."""
 
+import os
+
 from openai import OpenAI
 
-client = OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="not-needed-yet")
+# The SDK sends this as `Authorization: Bearer <key>`.
+client = OpenAI(base_url="http://127.0.0.1:8000/v1", api_key=os.environ["API_KEY"])
 
 response = client.chat.completions.create(
     model="llama3.2:3b",

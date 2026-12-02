@@ -4,11 +4,12 @@ import time
 from collections.abc import AsyncIterator
 
 import httpx
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import openai_api
+from app.auth import AuthError, require_api_key
 from app.log import log_event
 from app.ollama import MODEL, OLLAMA_URL, OllamaStream, chat_payload, complete
 
@@ -31,6 +32,22 @@ async def log_requests(request: Request, call_next):
         duration_ms=round((time.perf_counter() - start) * 1000, 1),
     )
     return response
+
+
+@app.exception_handler(AuthError)
+async def auth_error(request: Request, exc: AuthError) -> JSONResponse:
+    log_event("auth_failed", level=logging.WARNING, path=request.url.path)
+    return JSONResponse(
+        status_code=401,
+        headers={"WWW-Authenticate": "Bearer"},
+        content={
+            "error": {
+                "message": "missing or invalid API key (use 'Authorization: Bearer <key>')",
+                "type": "invalid_request_error",
+                "code": "invalid_api_key",
+            }
+        },
+    )
 
 
 @app.exception_handler(httpx.HTTPError)
@@ -92,7 +109,7 @@ def user_message(text: str) -> list[dict]:
     return [{"role": "user", "content": text}]
 
 
-@app.post("/chat")
+@app.post("/chat", dependencies=[Depends(require_api_key)])
 async def chat(request: ChatRequest) -> ChatResponse:
     data = await complete(chat_payload(user_message(request.message), stream=False))
     # Log sizes, never the prompt or answer text: user data must not leak into logs.
@@ -111,7 +128,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
     )
 
 
-@app.post("/chat/stream")
+@app.post("/chat/stream", dependencies=[Depends(require_api_key)])
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
     start = time.perf_counter()
     # Connect BEFORE returning the response: errors here still become 503/504/502.
