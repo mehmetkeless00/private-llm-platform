@@ -75,9 +75,9 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 
 ### Day 6 — Buffer + GPU-day prep
 - [ ] Catch up on anything unfinished
-- [ ] Create RunPod + Hugging Face accounts and an HF access token
-- [ ] Request access to `meta-llama/Llama-3.2-3B-Instruct` (and any other gated models) on
-      Hugging Face **now** — approval can take time and W4 depends on it
+- [ ] Create RunPod + Hugging Face accounts and an HF access token (HF account + read token: done)
+- [x] Request access to `meta-llama/Llama-3.2-3B-Instruct` (and any other gated models) on
+      Hugging Face **now** — approval can take time and W4 depends on it (requested 2026-12-02, pending)
 - [ ] Weekly recap in `NOTES.md`
 
 ---
