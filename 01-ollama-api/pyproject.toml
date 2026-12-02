@@ -12,5 +12,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "respx", "ruff"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Starlette's TestClient warns about a future httpx2 migration; not actionable for us yet.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
 [tool.ruff]
 line-length = 100
