@@ -41,3 +41,30 @@
 
 **Questions:**
 -
+
+## 2026-11-29 / 2026-12-02 — Week 1, Days 3-5
+**Goal:** Wrap Ollama in a FastAPI service with production basics.
+
+**Learned:**
+- Why a service in front of Ollama: Ollama has no auth and no limits (anyone on the port can
+  use or delete models, or ask for num_ctx 131072 ≈ 14 GB KV cache). The service sets limits.
+- /health as a readiness probe: 200/503 depending on Ollama. Not a liveness probe (restart loop).
+- Pydantic validates input before my code runs (422); unknown fields are ignored.
+- SSE streaming: same total time, but first word after ~0.2 s instead of ~8 s.
+  JSON-encode each token, otherwise a "\n\n" token breaks the SSE framing.
+- Gateway status codes: 503 unavailable / 504 timeout / 502 bad upstream, not 500.
+  Status code decides which team gets paged.
+- Retry only when the request never reached the backend (connection refused).
+  Never retry timeouts: the model may still be generating (retry storm).
+- Tests with respx (mocked Ollama): 46 tests in < 1 s; a broken 504→500 change was caught.
+- JSON logs with sizes and timings, never prompt/answer text (private data).
+- OpenAI-compatible /v1/chat/completions: the official OpenAI SDK works by changing base_url.
+- API keys: `Authorization: Bearer`, fail closed, constant-time comparison.
+- Load test (details in 01-ollama-api/README.md):
+  - OLLAMA_NUM_PARALLEL=1: throughput flat ~12 tok/s, TTFT 0.28 s → 37 s at 8 users (queue).
+  - OLLAMA_NUM_PARALLEL=4: at 4 users TTFT 0.22 s, total 25.8 tok/s (2.1x), each user 6.5 tok/s.
+  - Memory 2.3 → 3.1 GB for 4 KV slots, as the Day 2 formula predicted.
+  - 8 GB laptop is noisy (swap): compare configs back-to-back, not absolute numbers.
+
+**Questions:**
+-
