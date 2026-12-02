@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 import time
 from collections.abc import AsyncIterator
 
@@ -9,23 +8,14 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from app import openai_api
 from app.log import log_event
-
-# Where Ollama runs. Overridable so the same code works on the host, in Docker and in k3d.
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-MODEL = os.getenv("MODEL", "llama3.2:3b")
-
-# Limits are set by the service, never by the client (protects the 8 GB machine).
-NUM_CTX = 2048
-MAX_OUTPUT_TOKENS = 512
-
-# Generation can take long, but connecting must be fast.
-TIMEOUT = httpx.Timeout(120, connect=2)
-# Retry only failed connections (the request never reached Ollama). Never retry timeouts
-# or HTTP errors: the model may already be generating, so a retry would double the load.
-CONNECT_RETRIES = 2
+from app.ollama import MODEL, OLLAMA_URL, OllamaStream, chat_payload, complete
 
 app = FastAPI(title="Ollama API")
+app.include_router(openai_api.router)
+
+__all__ = ["app", "OLLAMA_URL"]
 
 
 @app.middleware("http")
@@ -41,32 +31,6 @@ async def log_requests(request: Request, call_next):
         duration_ms=round((time.perf_counter() - start) * 1000, 1),
     )
     return response
-
-
-def ollama_client() -> httpx.AsyncClient:
-    transport = httpx.AsyncHTTPTransport(retries=CONNECT_RETRIES)
-    return httpx.AsyncClient(transport=transport, timeout=TIMEOUT)
-
-
-class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
-
-
-class ChatResponse(BaseModel):
-    answer: str
-    model: str
-    prompt_tokens: int
-    completion_tokens: int
-
-
-def build_payload(message: str, stream: bool) -> dict:
-    """Ollama /api/chat request body. Options are fixed by the service."""
-    return {
-        "model": MODEL,
-        "messages": [{"role": "user", "content": message}],
-        "stream": stream,
-        "options": {"num_ctx": NUM_CTX, "num_predict": MAX_OUTPUT_TOKENS},
-    }
 
 
 @app.exception_handler(httpx.HTTPError)
@@ -85,7 +49,10 @@ async def upstream_error(request: Request, exc: httpx.HTTPError) -> JSONResponse
         status=status,
         error_type=type(exc).__name__,
     )
-    return JSONResponse(status_code=status, content={"error": message})
+    # OpenAI-style error body, so OpenAI SDKs can read error.message.
+    return JSONResponse(
+        status_code=status, content={"error": {"message": message, "type": "upstream_error"}}
+    )
 
 
 def sse(data: dict, event: str | None = None) -> str:
@@ -107,15 +74,31 @@ async def health(response: Response) -> dict:
     return {"status": "ok", "ollama": "reachable"}
 
 
+# --- Simple API: one message in, one answer out ------------------------------------------
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+
+
+def user_message(text: str) -> list[dict]:
+    return [{"role": "user", "content": text}]
+
+
 @app.post("/chat")
 async def chat(request: ChatRequest) -> ChatResponse:
-    async with ollama_client() as client:
-        r = await client.post(f"{OLLAMA_URL}/api/chat", json=build_payload(request.message, False))
-        r.raise_for_status()
-    data = r.json()
+    data = await complete(chat_payload(user_message(request.message), stream=False))
     # Log sizes, never the prompt or answer text: user data must not leak into logs.
     log_event(
         "chat_completed",
+        endpoint="/chat",
         model=data["model"],
         prompt_tokens=data["prompt_eval_count"],
         completion_tokens=data["eval_count"],
@@ -130,33 +113,20 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 @app.post("/chat/stream")
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
-    payload = build_payload(request.message, True)
     start = time.perf_counter()
-
-    # Connect to Ollama BEFORE returning the response: once the 200 headers are sent,
-    # the status code can no longer change. Errors here go to upstream_error (503/504/502).
-    client = ollama_client()
-    try:
-        upstream = await client.send(
-            client.build_request("POST", f"{OLLAMA_URL}/api/chat", json=payload), stream=True
-        )
-        upstream.raise_for_status()
-    except httpx.HTTPError:
-        await client.aclose()
-        raise
+    # Connect BEFORE returning the response: errors here still become 503/504/502.
+    stream = await OllamaStream.open(chat_payload(user_message(request.message), stream=True))
 
     async def events() -> AsyncIterator[str]:
         ttft = None
         try:
-            async for line in upstream.aiter_lines():
-                if not line:
-                    continue
-                chunk = json.loads(line)
+            async for chunk in stream.chunks():
                 if ttft is None and chunk.get("message", {}).get("content"):
                     ttft = time.perf_counter() - start
                 if chunk.get("done"):
                     log_event(
                         "stream_completed",
+                        endpoint="/chat/stream",
                         model=MODEL,
                         prompt_tokens=chunk["prompt_eval_count"],
                         completion_tokens=chunk["eval_count"],
@@ -178,8 +148,5 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
             # Failure mid-stream: headers are already sent, so report it as an SSE event.
             log_event("stream_failed", level=logging.WARNING, error_type=type(exc).__name__)
             yield sse({"error": "model backend failed during streaming"}, event="error")
-        finally:
-            await upstream.aclose()
-            await client.aclose()
 
     return StreamingResponse(events(), media_type="text/event-stream")
