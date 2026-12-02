@@ -71,7 +71,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Prometheus `/metrics`: request count, latency histogram, TTFT, output tokens/s
 - [x] Async load-test script (concurrency 1/2/4/8); observe `OLLAMA_NUM_PARALLEL` effect
 - ✅ Load-test table (p50/p95 latency vs concurrency) in `01-ollama-api/README.md`
-- [ ] Milestone interview (3 questions)
+- [x] Milestone interview (3 questions)
 
 ### Day 6 — Buffer + GPU-day prep
 - [ ] Catch up on anything unfinished
