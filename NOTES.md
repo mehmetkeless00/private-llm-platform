@@ -131,3 +131,33 @@ connection.
 `vllm bench serve` stays as an optional cross-check on the GPU day.
 
 **Dry run:** `DRY_RUN=1 ./run_all.sh` passed end-to-end against Ollama (llama3.2:1b).
+
+## 2026-12-03 — Week 2, Day 3 (part 1): Kaggle smoke test
+**Goal:** prove `vllm serve` + the whole pipeline works on a real GPU before paying for RunPod.
+
+**Setup:** Kaggle notebook, free T4 (16 GB, capability 7.5), vLLM 0.34.0, torch 2.14.0+cu130.
+`SMOKE=1 MODEL_SET=3b-t4 ./run_all.sh` (Qwen2.5-3B-Instruct, `--dtype half`, input 128 /
+output 32, 4 requests, GSM8K 5 questions). All 3 variants: 0 errors, server started and stopped
+cleanly, `summary.csv` written.
+
+| Variant | Startup | TPOT p50 c=1 | tok/s c=1 | tok/s c=4 | TPOT p50 c=4 | GSM8K (5 q) |
+|---|---|---|---|---|---|---|
+| AWQ INT4 | 2m45s | 11.6 ms | 76.6 | 223.1 | 12.4 ms | 4/5 |
+| GPTQ INT4 | 2m45s | 11.5 ms | 75.6 | 222.9 | 12.3 ms | 4/5 |
+| FP16 | 2m25s | 36.7 ms | 26.4 | 113.2 | 29.9 ms | 5/5 |
+
+**Learned:**
+- Startup (~2.5-3 min) barely depends on file size (2 GB vs 6 GB): Kaggle downloads are fast,
+  most of the time is fixed work (PyTorch import, torch.compile, CUDA graphs). Plan ~3 min
+  per variant on RunPod.
+- Decode is memory-bandwidth bound: 3x bigger weights → ~3x slower decode (11.6 vs 36.7 ms).
+- Continuous batching: AWQ 1 → 4 users gives 2.9x total throughput while per-user TPOT
+  stays ~12 ms (Ollama NUM_PARALLEL=4 gave only 2.1x and slowed each user).
+- Kaggle/RunPod storage is ephemeral: a session restart wiped `/kaggle/working`
+  (code, vLLM install, AWQ results). Copy results off before stopping.
+- 4 requests / 5 questions are only a "does it work" check, not a comparison.
+
+**Prediction for RunPod (L40S, 7B AWQ, c=64 TPOT):** b) 30-60 ms. Reasoning: L40S has ~2.7x
+the T4 bandwidth, 7B is ~2x the weights → ~8-10 ms at c=1, x2-4 at c=64.
+
+**GPU spend:** $0 (Kaggle free tier).
