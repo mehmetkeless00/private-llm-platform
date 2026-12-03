@@ -124,7 +124,9 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Query returns sensible nearest neighbours from Qdrant
 
 ### Day 6 — Buffer
-- [ ] Catch up; collect the RAG corpus (real-estate PDFs/text, ~20-50 documents)
+- [ ] Catch up on anything unfinished
+- [x] Select the RAG corpus: 38 candidate documents, 4 countries (`03-rag-service/CORPUS.md`)
+- [ ] Download the corpus and check the license notice inside each document
 - [ ] Weekly recap in `NOTES.md`
 
 ---
