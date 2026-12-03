@@ -113,3 +113,21 @@ Llama 3.2 access granted, RunPod account with MFA (no credit yet).
 connection.
 
 **GPU spend so far:** $0.
+
+## 2026-12-03 — Week 2, Days 1-2
+**Learned:**
+- vLLM vs Ollama: PagedAttention allocates KV cache in small blocks on demand instead of
+  reserving the full context per slot (0.9 GB: ~4 users with 2048-token slots vs ~26 users
+  at 300 tokens each). Continuous batching adds/removes sequences every step.
+- vLLM memory: weights + activations, the rest of `--gpu-memory-utilization` becomes the KV
+  pool. Smaller (INT4) weights → more KV → more concurrent users, not only faster decode.
+- Quantization formats: BF16 (2 B), FP8 (1 B, native on Ada/Hopper), AWQ/GPTQ INT4
+  (~0.5 B). Qwen2.5-7B INT4 is 5.6 GB, not 3.8 GB: embedding + LM head stay 16-bit (~2.2 GB).
+- Metrics: TTFT, TPOT (per-user decode speed), ITL p95 (stream stalls), throughput.
+
+**Decision (tooling):** own `bench.py` + `gsm8k_eval.py` instead of `vllm bench serve` +
+`lm-eval`. Reason: those need PyTorch/vLLM, which cannot be installed and dry-run on the
+8 GB Mac; ours need only httpx + tokenizers and run against Ollama and vLLM alike.
+`vllm bench serve` stays as an optional cross-check on the GPU day.
+
+**Dry run:** `DRY_RUN=1 ./run_all.sh` passed end-to-end against Ollama (llama3.2:1b).

@@ -95,11 +95,11 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Benchmark plan committed; model IDs verified on Hugging Face
 
 ### Day 2 — Make the GPU day boring (local dry run)
-- [ ] `run_all.sh`: for each variant → start vLLM → wait for health → run `vllm bench serve`
-      → run quality subset (`lm-eval` small subset, e.g. GSM8K 200 samples) → stop server
-- [ ] Results collector → `results/*.json` → `results/summary.csv`
-- [ ] Plot script (matplotlib) tested with fake data
-- [ ] Dry run the load/quality parts against Ollama's OpenAI-compatible endpoint locally
+- [x] `run_all.sh`: for each variant → start vLLM → wait for health → run `bench.py` (own client; `vllm bench serve` optional cross-check)
+      → run quality subset (`gsm8k_eval.py`, GSM8K 200 samples) → stop server
+- [x] Results collector → `results/*.json` → `results/summary.csv`
+- [x] Plot script (matplotlib) tested with fake data
+- [x] Dry run the load/quality parts against Ollama's OpenAI-compatible endpoint locally
 - ✅ Whole pipeline runs locally end-to-end against Ollama
 
 ### Day 3 — 🟣 GPU DAY: vLLM benchmarks
