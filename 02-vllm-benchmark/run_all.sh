@@ -25,12 +25,28 @@ VARIANTS=(
 )
 SERVER_FLAGS="--max-model-len 4096 --gpu-memory-utilization 0.90 --max-num-seqs 128 --seed 0"
 
+# MODEL_SET=3b-t4: free Kaggle/Colab T4 (16 GB, no bf16, no Marlin kernels). 7B BF16 does
+# not fit there, so this set uses Qwen2.5-3B to test the pipeline on a real vLLM for free.
+if [[ "${MODEL_SET:-7b}" == "3b-t4" ]]; then
+  VARIANTS=(
+    "awq|Qwen/Qwen2.5-3B-Instruct-AWQ|--dtype half"
+    "gptq|Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4|--dtype half"
+    "fp16|Qwen/Qwen2.5-3B-Instruct|--dtype half"
+  )
+fi
+
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
   OUT="${OUT:-results-dryrun}"
   BASE_URL="http://127.0.0.1:11434"
   VARIANTS=("dry-a|llama3.2:1b|" "dry-b|llama3.2:1b|")
   BENCH_ARGS="--concurrency 1,2 --input-len 128 --output-len 32 --requests 4"
   GSM8K_ARGS="--limit 5 --concurrency 1"
+elif [[ "${SMOKE:-0}" == "1" ]]; then
+  # Smoke test on a real GPU: a few minutes, proves vLLM starts and every step works.
+  OUT="${OUT:-results-smoke}"
+  BASE_URL="http://127.0.0.1:${PORT}"
+  BENCH_ARGS="--concurrency 1,4 --input-len 128 --output-len 32 --requests 4"
+  GSM8K_ARGS="--limit 5 --concurrency 4"
 else
   OUT="${OUT:-results}"
   BASE_URL="http://127.0.0.1:${PORT}"
