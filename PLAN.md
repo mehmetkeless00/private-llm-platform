@@ -85,11 +85,12 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ## Week 2 — vLLM & quantization (`02-vllm-benchmark/`)
 
 ### Day 1 — vLLM concepts + benchmark design
-- [ ] Concepts: PagedAttention, continuous batching, prefix caching, key flags
+- [x] Concepts: PagedAttention, continuous batching, prefix caching, key flags
       (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--quantization`)
-- [ ] Quantization methods: FP16/BF16 vs AWQ vs GPTQ (INT4 weight-only), FP8; Marlin kernels
-- [ ] Pick a 7-8B instruct model that has official/trusted FP16, AWQ and GPTQ checkpoints
-- [ ] Write `BENCHMARK_PLAN.md`: metrics (TTFT, ITL/TPOT, output tok/s, req/s, p50/p95,
+- [x] Quantization methods: FP16/BF16 vs AWQ vs GPTQ (INT4 weight-only), FP8; Marlin kernels
+- [x] Pick a 7-8B instruct model that has official/trusted FP16, AWQ and GPTQ checkpoints
+      (Qwen2.5-7B-Instruct, see `02-vllm-benchmark/BENCHMARK_PLAN.md`)
+- [x] Write `BENCHMARK_PLAN.md`: metrics (TTFT, ITL/TPOT, output tok/s, req/s, p50/p95,
       GPU memory), concurrency levels (1, 8, 32, 64), input/output lengths, quality check
 - ✅ Benchmark plan committed; model IDs verified on Hugging Face
 
