@@ -161,3 +161,13 @@ cleanly, `summary.csv` written.
 the T4 bandwidth, 7B is ~2x the weights → ~8-10 ms at c=1, x2-4 at c=64.
 
 **GPU spend:** $0 (Kaggle free tier).
+
+**Decision (GPU):** the full benchmark runs on the free Kaggle T4 with Qwen2.5-3B
+(`MODEL_SET=3b-t4`) instead of RunPod L40S + 7B. Reason: no paid GPU spend for now; the
+lessons (quantization vs speed/memory/quality, batching limits) are the same, only the
+absolute numbers differ. RunPod 7B stays an optional later experiment.
+- Interactive Kaggle sessions die when the browser connection drops (lost a run after
+  the c=1 step). Long jobs run as **Save Version → Save & Run All (Commit)**: runs on
+  Kaggle's side without the browser, and `/kaggle/working` is kept as version output.
+- First full-workload point (AWQ, c=1, 512 in / 256 out): TTFT p50 212 ms vs 49 ms with a
+  128-token prompt → prefill grows with prompt length (same as Week 1 on the laptop).
