@@ -15,7 +15,14 @@ import matplotlib
 matplotlib.use("Agg")  # no window, just files
 import matplotlib.pyplot as plt  # noqa: E402
 
-COLORS = {"bf16": "#4C72B0", "awq": "#DD8452", "gptq": "#55A868", "fp8": "#C44E52"}
+# 16-bit baseline is "bf16" on the 7B/L40S run and "fp16" on the 3B/T4 run (T4 has no bf16).
+COLORS = {
+    "bf16": "#4C72B0",
+    "fp16": "#4C72B0",
+    "awq": "#DD8452",
+    "gptq": "#55A868",
+    "fp8": "#C44E52",
+}
 
 LINE_PLOTS = [
     ("output_tok_s", "Total output tokens/s", "throughput.png", False),

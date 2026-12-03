@@ -171,3 +171,20 @@ absolute numbers differ. RunPod 7B stays an optional later experiment.
   Kaggle's side without the browser, and `/kaggle/working` is kept as version output.
 - First full-workload point (AWQ, c=1, 512 in / 256 out): TTFT p50 212 ms vs 49 ms with a
   128-token prompt → prefill grows with prompt length (same as Week 1 on the laptop).
+
+## 2026-12-03 — Week 2, Day 5 (part 1): first real embeddings
+`03-rag-service/scripts/embed_demo.py`, Ollama `nomic-embed-text` (768 dimensions), cosine
+similarity of 3 sentences (2 about apartments for sale in Kadikoy / Asian side, 1 about weather):
+
+| Language | apartment ↔ apartment | apartment ↔ weather | Gap |
+|---|---|---|---|
+| English | 0.674 | 0.426 / 0.413 | ~0.25 |
+| Turkish | 0.663 | 0.579 / 0.598 | ~0.07 |
+
+- Works in English: same meaning, different words ("apartment ... Kadikoy" vs "flat ... Asian
+  side of Istanbul") scores clearly higher than an unrelated sentence.
+- Weak in Turkish: the gap almost disappears. nomic-embed-text is trained mostly on English,
+  so Turkish retrieval would often return the wrong chunk.
+- Scores are only meaningful relative to each other (unrelated sentences still score ~0.4).
+- For Turkish documents the RAG service needs a multilingual embedding model
+  (candidates: bge-m3, multilingual-e5). To test next with the same script (`EMBED_MODEL=...`).
