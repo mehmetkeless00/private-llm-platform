@@ -68,3 +68,37 @@
 
 **Questions:**
 -
+
+## 2026-12-03 — Week 1 recap
+
+**Built:** `01-ollama-api`: FastAPI service in front of Ollama with OpenAI-compatible
+`/v1/chat/completions` (+ streaming), API keys, limits, 503/504/502 error mapping,
+connect retries, JSON logs, Prometheus metrics, 46 tests, load test. Milestone 1 done.
+
+**Key numbers (llama3.2:3b Q4_K_M, MacBook 8 GB):**
+
+| What | Value |
+|---|---|
+| TTFT cold / warm | ~3.4 s / ~0.16 s |
+| Decode speed (quiet machine) | ~24-26 tok/s |
+| Prefill 29 → 995 prompt tokens | 0.13 s → 3.45 s (decode unchanged) |
+| Prefix cache hit (986/999 tokens) | prefill 3.45 s → 0.11 s |
+| Memory: weights / + KV 2048 / + KV 8192 | 2.0 GB / 2.3 GB / 3.0 GB |
+| 4 users, NUM_PARALLEL 1 vs 4: TTFT p50 | 15.7 s vs 0.22 s |
+| 4 users, NUM_PARALLEL 1 vs 4: total tok/s | 12.1 vs 25.8 |
+
+**Biggest lessons:**
+1. Speed is two numbers: TTFT (prefill + queueing) and tokens/s (decode, memory bound).
+2. Memory is predictable: weights = params × bytes, KV = ~112 KB/token per sequence.
+3. Under load the problem is queueing, and the fix is batching (with a per-user speed and
+   KV memory cost).
+4. A gateway in front of the model owns limits, auth, error codes and observability.
+5. Measure, don't guess; and on an 8 GB laptop, compare configs back-to-back.
+
+**Setup done for Week 2:** Hugging Face account + read token (in Apple Passwords),
+Llama 3.2 access granted, RunPod account with MFA (no credit yet).
+
+**Open:** Day 2 quantization measurements (`llama3.2:1b`, `3b-instruct-q8_0`) need a fast
+connection.
+
+**GPU spend so far:** $0.
