@@ -31,13 +31,24 @@
 - Memory math: weights = params × bytes/param. llama3.2:3b Q4_K_M = 3.2B × ~0.6 ≈ 2.0 GB (measured 2.0 GB).
 - KV cache memory: num_ctx 2048 → 8192 increased memory 2.3 GB → 3.0 GB (predicted +0.67 GB).
 
-**Predictions (to measure when internet is better):**
+**Predictions vs measured** (measured 2026-12-03, `scripts/quant_bench.py`,
+raw data in `01-ollama-api/results/local_quant.csv`, median of 2 passes × 5 runs):
 
-| Model | Weights (predicted) | Tokens/s (predicted) | Tokens/s (measured) |
-|---|---|---|---|
-| llama3.2:3b (Q4_K_M) | 2.0 GB | 23.5 (measured) | 23.5 |
-| llama3.2:3b-instruct-q8_0 | 3.2 GB | ~15 | |
-| llama3.2:1b (Q8) | 1.2 GB | ~40 | |
+| Model | File size predicted / actual | Decode tok/s predicted | Decode tok/s measured | Speed vs 3B Q4 predicted / measured |
+|---|---|---|---|---|
+| llama3.2:3b (Q4_K_M) | 2.0 / 2.0 GB | 23.5 (Day 1) | 13.7 | 1.0x / 1.0x |
+| llama3.2:3b-instruct-q8_0 | 3.2 / 3.4 GB | ~15 | 10.3 | 0.63x / 0.75x |
+| llama3.2:1b (Q8_0) | 1.2 / 1.3 GB | ~40 | 25.2 | 1.7x / 1.84x |
+
+- File sizes: Q8_0 stores 8.5 bits/weight (8-bit values + a scale per block of 32), so
+  3.2B × 1.06 bytes ≈ 3.4 GB and 1.24B × 1.06 ≈ 1.3 GB. The formula holds.
+- Absolute speeds are low: swap was 3.5 of 4 GB during the run (Day 1 quiet machine: 23.5).
+  Relative ordering matches the prediction: smaller model in memory = faster decode.
+- 1B vs 3B Q4: predicted 1.7x, measured 1.84x. 3B Q8 vs Q4: predicted 0.63x, measured
+  0.75x; the bigger model is hit harder by memory pressure, so these ratios are noisy.
+- Cold load: 3B Q4 2.6-6.3 s, 3B Q8 ~10 s, 1B 1.8-2.9 s (bigger file = slower cold start).
+- Not measured here: quality. Q8 should be closest to FP16; 1B is clearly weaker. Week 2
+  adds a quality check (GSM8K subset) next to speed.
 
 **Questions:**
 -
@@ -98,7 +109,7 @@ connect retries, JSON logs, Prometheus metrics, 46 tests, load test. Milestone 1
 **Setup done for Week 2:** Hugging Face account + read token (in Apple Passwords),
 Llama 3.2 access granted, RunPod account with MFA (no credit yet).
 
-**Open:** Day 2 quantization measurements (`llama3.2:1b`, `3b-instruct-q8_0`) need a fast
+**Open (done 2026-12-03, see Day 2 table):** Day 2 quantization measurements needed a fast
 connection.
 
 **GPU spend so far:** $0.

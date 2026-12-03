@@ -49,8 +49,8 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 2 — Inference fundamentals & memory math
 - [x] Concepts: prefill vs decode, KV cache, why decode is memory-bandwidth bound
 - [x] Memory math: weights = params × bytes/param; KV cache size formula
-- [ ] Quantization intro: GGUF Q4_K_M vs Q8_0; pull `llama3.2:1b` and a Q8 variant of 3B
-- [ ] Benchmark the variants locally (TTFT, tokens/s, RAM) with Day 1 script
+- [x] Quantization intro: GGUF Q4_K_M vs Q8_0; pull `llama3.2:1b` and a Q8 variant of 3B
+- [x] Benchmark the variants locally (TTFT, tokens/s, RAM) with Day 1 script
 - ✅ `results/local_quant.csv` + a short table in `NOTES.md` with your memory-math predictions vs measured
 
 ### Day 3 — FastAPI service over Ollama
@@ -74,7 +74,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Milestone interview (3 questions)
 
 ### Day 6 — Buffer + GPU-day prep
-- [ ] Catch up on anything unfinished
+- [x] Catch up on anything unfinished
 - [x] Create RunPod + Hugging Face accounts and an HF access token (RunPod: MFA on, no credit yet)
 - [x] Request access to `meta-llama/Llama-3.2-3B-Instruct` (and any other gated models) on
       Hugging Face **now** — approval can take time and W4 depends on it (granted 2026-12-02)

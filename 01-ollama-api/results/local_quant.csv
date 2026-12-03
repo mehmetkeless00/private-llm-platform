@@ -1,0 +1,7 @@
+model,pass,params,quantization,loaded_size_gb,cold_load_s,prefill_ms_median,decode_tok_s_median,decode_tok_s_min,decode_tok_s_max
+llama3.2:3b,1,3.2B,Q4_K_M,2.32,6.25,67.7,13.9,13.2,17.2
+llama3.2:3b-instruct-q8_0,1,3.2B,Q8_0,3.73,9.97,83.7,9.8,9.2,11.2
+llama3.2:1b,1,1.2B,Q8_0,1.45,2.9,39.4,24.9,18.6,27.3
+llama3.2:1b,2,1.2B,Q8_0,1.45,1.83,39.3,25.4,22.7,26.1
+llama3.2:3b-instruct-q8_0,2,3.2B,Q8_0,3.73,10.03,90.1,10.7,9.6,12.1
+llama3.2:3b,2,3.2B,Q4_K_M,2.32,2.64,67.4,13.4,11.6,15.3
