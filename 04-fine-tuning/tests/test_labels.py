@@ -93,3 +93,11 @@ def test_city_hyphen_and_html_entities():
     r = row(body="Apartments in Winston-Salem &amp; Clemmons", cityname="Winston Salem")
     assert label(r)["city"] == "Winston Salem"
     assert "&amp;" not in listing_text(r)
+
+
+def test_bathroom_decimals_and_halves():
+    from extraction.labels import BATH_NOUNS, counts_in
+
+    assert counts_in("Two BR, 2.50 BA, safe", BATH_NOUNS) == {2.5}
+    assert counts_in("Four BR 2 1/Two BA.", BATH_NOUNS) == {2.5}
+    assert counts_in("2 1/2 baths", BATH_NOUNS) == {2.5}

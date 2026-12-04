@@ -519,3 +519,49 @@ codes ("Pet OK!" is not Oklahoma), un-glue template text. The bedrooms coverage 
 
 **Next:** Day 3: training script + local dry run with a tiny model; base + RAG (few-shot
 from similar training listings) evaluated locally.
+
+## 2026-12-04 — Week 4, Day 3: training pipeline dry run + base + RAG
+**Base + RAG** (`extraction/fewshot.py`, BM25 over train listings, 3 examples as earlier
+chat turns, `llama3.2:3b` via Ollama, 200 test listings):
+
+| | F1 | precision | recall | hallucination | all fields correct | s / listing |
+|---|---|---|---|---|---|---|
+| zero-shot | 0.67 | 0.54 | 0.89 | 46% | 4.5% | 3.1 |
+| base + RAG 3-shot | 0.76 | 0.67 | 0.87 | 25% | 23% | 6.2 |
+
+Examples did what the instruction "use null if not stated" could not: state hallucinations
+71 → 18, pets 165 → 90. Price: ~3x prompt tokens (1,200 vs 420), 2x latency here.
+This is the bar for the fine-tuned model.
+
+**Training** (`scripts/train.py`, TRL 1.19 `SFTTrainer` + PEFT 0.22, transformers 5.26):
+- Decision: one code path (TRL + PEFT) for laptop and GPU, `--qlora` adds 4-bit NF4 on
+  CUDA. Unsloth dropped: faster, but a second code path that can only be tested on a GPU.
+- Loss masking = prompt/completion dataset format (`completion_only_loss`). The script
+  checks a real batch before training: 10.4% of tokens carry loss, decoded = only the JSON.
+- Laptop dry run (SmolLM2-135M, 32 examples, 6 steps, CPU): ~1 min, train loss 0.62 →
+  0.33, val loss 0.36 → 0.28, adapter 19 MB (4.9 M params, r=16, 7 linear layers).
+- `gpu/run_gpu_day.sh`: setup (separate venvs for training and vLLM) → train → loss plot
+  → vLLM `--enable-lora` → base / base+RAG / fine-tuned evals on the same server → plots
+  → `.tgz`. `DRY_RUN=1` passes on the laptop (everything except vLLM and 4-bit).
+
+**Problems and fixes:**
+- Label bug found while reading retrieved examples: "2.50 BA" parsed as 50 baths and
+  "2 1/Two BA" as 2 → 42 bathroom labels fixed (all null → 1.5/2.5). `scripts/rescore.py`
+  re-scored the saved baseline answers without calling the model (F1 unchanged, 0.67).
+- Ollama returned a 500 at listing 118 and the run was lost → eval now retries (4x with
+  backoff) and appends every answer to `<label>.partial.jsonl`, so a rerun resumes. The
+  second run hit one 500 and recovered.
+- HF download stalled at 0 bytes (Xet transfer); `HF_HUB_DISABLE_XET=1` (plain HTTPS) worked.
+- Apple MPS training stalled after the first batch (>10 min for 6 steps of a 135M model);
+  CPU finished in 1 min. `--cpu` flag for laptop dry runs.
+- Dry-run outputs go to `results-dryrun/` (`RESULTS_DIR`), so they never mix with real results.
+
+**Learned:**
+- Few-shot retrieval is a strong, cheap baseline: it halves hallucination with no training.
+  Fine-tuning has to win on quality *and* on prompt length / latency to be worth it.
+- Test the training loop on a tiny model first: the loss-mask check, adapter saving and
+  generation all ran before any GPU money was spent.
+- Long evals need retries and resume; a single 500 should not cost 15 minutes.
+
+**Next:** Day 4 GPU day. Free option first: Kaggle T4 (QLoRA 3B fits in 16 GB; ~2 epochs
+of 1.35 M tokens). Needs: an HF *write* token only if the adapter should go to the Hub.

@@ -32,6 +32,10 @@ kubeconfig*
 *.ckpt
 models/
 checkpoints/
+adapters/
+results-dryrun/
+gpu-day-*.tgz
+.venv-*/
 outputs/
 wandb/
 **/data/raw/

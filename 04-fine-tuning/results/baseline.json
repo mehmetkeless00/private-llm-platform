@@ -11,15 +11,15 @@
     "json_strict": 0.85,
     "all_fields_correct": 0.045,
     "micro": {
-      "precision": 0.538,
+      "precision": 0.539,
       "recall": 0.886,
-      "f1": 0.669,
-      "accuracy": 0.676,
-      "hallucination_rate": 0.457,
-      "correct": 482,
+      "f1": 0.67,
+      "accuracy": 0.677,
+      "hallucination_rate": 0.456,
+      "correct": 483,
       "wrong": 23,
       "missed": 39,
-      "hallucinated": 391,
+      "hallucinated": 390,
       "correct_null": 465
     },
     "fields": {
@@ -36,15 +36,15 @@
         "correct_null": 42
       },
       "bathrooms": {
-        "precision": 0.597,
-        "recall": 0.915,
-        "f1": 0.723,
-        "accuracy": 0.835,
-        "hallucination_rate": 0.19,
-        "correct": 43,
+        "precision": 0.611,
+        "recall": 0.917,
+        "f1": 0.733,
+        "accuracy": 0.84,
+        "hallucination_rate": 0.184,
+        "correct": 44,
         "wrong": 0,
         "missed": 4,
-        "hallucinated": 29,
+        "hallucinated": 28,
         "correct_null": 124
       },
       "square_feet": {
@@ -3563,7 +3563,7 @@
       "id": "5197754390",
       "gold": {
         "bedrooms": 3,
-        "bathrooms": null,
+        "bathrooms": 1.5,
         "square_feet": null,
         "price_usd_month": 725,
         "pets_allowed": null,
@@ -3577,7 +3577,7 @@
       "extra_keys": [],
       "fields": {
         "bedrooms": "correct",
-        "bathrooms": "hallucinated",
+        "bathrooms": "correct",
         "square_feet": "correct_null",
         "price_usd_month": "correct",
         "pets_allowed": "hallucinated",

@@ -18,10 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from extraction.labels import FIELDS  # noqa: E402
 from extraction.metrics import OUTCOMES  # noqa: E402
+from extraction.results import RESULTS  # noqa: E402
 
 
 def load(label: str) -> dict:
-    return json.loads((ROOT / f"results/{label}.json").read_text())
+    return json.loads((RESULTS / f"{label}.json").read_text())
 
 
 def outcome_table(run: dict) -> None:

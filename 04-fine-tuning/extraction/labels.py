@@ -83,9 +83,9 @@ BATH_NOUNS = r"bath|ba\b"
 def counts_in(text: str, nouns: str) -> set[float]:
     """All counts the text gives for a noun, including lists and ranges:
     'Two BR' -> {2}; 'one, 2 and 3 beds' -> {1, 2, 3}; 'one - three beds' -> {1, 3};
-    'studio' -> {0} for bedrooms."""
-    low = text.lower()
-    num = rf"\d+(?:\.5)?|{'|'.join(WORD_VALUE)}"
+    'studio' -> {0} for bedrooms; '2.50 BA' and '2 1/2 BA' -> {2.5}."""
+    low = re.sub(r"\b(\d+) 1/(?:2|two)\b", r"\1.5", text.lower())  # '2 1/2 BA', '2 1/Two BA'
+    num = rf"\d+(?:\.\d+)?|{'|'.join(WORD_VALUE)}"  # '2.50 BA' is 2.5, not 50
     sep = r"\s*-?\s*(?:,|and|or|&|to|-)?\s*"
     found = set()
     for m in re.finditer(rf"((?:\b(?:{num})\b{sep})+)\s?-?\s?({nouns})", low):

@@ -10,6 +10,17 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "respx", "ruff"]
+# Training: versions pinned to the ones tested in the laptop dry run (Week 4 Day 3).
+train = [
+    "torch>=2.6",
+    "transformers==5.26.0",
+    "trl==1.19.0",
+    "peft==0.22.0",
+    "datasets==5.2.0",
+    "accelerate==1.16.0",
+]
+gpu = ["bitsandbytes"]  # 4-bit QLoRA, CUDA only
+plot = ["matplotlib"]
 
 [tool.setuptools]
 packages = ["extraction"]

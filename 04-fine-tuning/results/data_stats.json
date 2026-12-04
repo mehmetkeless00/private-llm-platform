@@ -14,7 +14,7 @@
   "field_coverage": {
     "test": {
       "bedrooms": 0.53,
-      "bathrooms": 0.235,
+      "bathrooms": 0.24,
       "square_feet": 0.46,
       "price_usd_month": 0.305,
       "pets_allowed": 0.105,
@@ -23,7 +23,7 @@
     },
     "val": {
       "bedrooms": 0.587,
-      "bathrooms": 0.237,
+      "bathrooms": 0.26,
       "square_feet": 0.357,
       "price_usd_month": 0.273,
       "pets_allowed": 0.107,
@@ -32,7 +32,7 @@
     },
     "train": {
       "bedrooms": 0.548,
-      "bathrooms": 0.262,
+      "bathrooms": 0.274,
       "square_feet": 0.392,
       "price_usd_month": 0.264,
       "pets_allowed": 0.092,
@@ -68,7 +68,7 @@
         "p95": 538,
         "max": 565
       },
-      "tokens": 90171,
+      "tokens": 90174,
       "answer_share": 0.109
     },
     "val": {
@@ -87,7 +87,7 @@
         "p95": 537,
         "max": 576
       },
-      "tokens": 135532,
+      "tokens": 135553,
       "answer_share": 0.109
     },
     "train": {
@@ -106,7 +106,7 @@
         "p95": 540,
         "max": 608
       },
-      "tokens": 1345652,
+      "tokens": 1345754,
       "answer_share": 0.11
     }
   }

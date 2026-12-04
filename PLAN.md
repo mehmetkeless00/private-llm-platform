@@ -183,10 +183,10 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ `data/*.jsonl` + baseline metrics in `results/baseline.json`
 
 ### Day 3 — Training pipeline dry run (local, CPU/MPS)
-- [ ] Training script (Unsloth on GPU; TRL `SFTTrainer` + PEFT path for the local dry run)
-- [ ] Dry run a few steps with a tiny model (e.g. SmolLM2-135M) on the laptop to catch bugs
-- [ ] "Base + RAG" variant: retrieve similar training examples as few-shot context; evaluate locally
-- [ ] Pod script: install → train → save adapter → push to HF Hub (private) → start vLLM with `--enable-lora` → run eval
+- [x] Training script (Unsloth on GPU; TRL `SFTTrainer` + PEFT path for the local dry run) (one path for both: TRL + PEFT, `--qlora` on GPU; Unsloth dropped so the GPU runs code already tested on the laptop; built-in loss mask check)
+- [x] Dry run a few steps with a tiny model (e.g. SmolLM2-135M) on the laptop to catch bugs (CPU, 6 steps, 1 min; MPS stalled; loss on 10.4% of tokens; val loss 0.36 → 0.28)
+- [x] "Base + RAG" variant: retrieve similar training examples as few-shot context; evaluate locally (BM25, 3 shots: F1 0.67 → 0.76, hallucination 46% → 25%, 2x slower)
+- [x] Pod script: install → train → save adapter → push to HF Hub (private) → start vLLM with `--enable-lora` → run eval (`gpu/run_gpu_day.sh`; `DRY_RUN=1` passes on the laptop, vLLM step untested until the GPU day)
 - ✅ Dry run produces an adapter; base+RAG metrics in `results/`
 
 ### Day 4 — 🟣 GPU DAY: train, evaluate, serve

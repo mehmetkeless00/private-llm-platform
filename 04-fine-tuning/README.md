@@ -4,11 +4,12 @@ QLoRA fine-tuning of a small instruct model on a real-estate task (listing descr
 structured JSON), evaluated against the base model and a RAG baseline, and served as a
 LoRA adapter with vLLM.
 
-Status: Day 2 done. Dataset chosen ([`DATASET.md`](DATASET.md)): UCI *Apartment for Rent
+Status: Day 3 done. Dataset chosen ([`DATASET.md`](DATASET.md)): UCI *Apartment for Rent
 Classified*, 99,492 US rental listings, CC BY 4.0. Base model: `Llama-3.2-3B-Instruct`
 (same family as the local Ollama model). Concepts and memory math:
 [`CONCEPTS.md`](CONCEPTS.md). Data prepared (3,000 / 300 / 200) and zero-shot baseline
-measured (below). Next: Day 3, training pipeline dry run and the base + RAG variant.
+measured, training pipeline dry-run on the laptop, base + RAG measured (below). Next: Day 4,
+GPU day (QLoRA run, vLLM with the adapter, base vs base + RAG vs fine-tuned).
 
 ## Task
 
@@ -31,6 +32,12 @@ state. Scored per field on a held-out test set of 200 listings: base model vs ba
 | `extraction/metrics.py` | JSON parsing, per-field outcomes, precision / recall / F1, hallucination rate |
 | `scripts/prepare_data.py` | Raw CSV → `data/{train,val,test}.jsonl` (group split, seed 42) + `results/data_stats.json` |
 | `scripts/eval_extraction.py` | Score any OpenAI-compatible endpoint → `results/<label>.json` + `results/summary.csv` |
+| `extraction/fewshot.py` | Base + RAG: BM25 search over train listings → few-shot examples |
+| `extraction/results.py` | Save a run to `results/<label>.json` + one row per label in `summary.csv` |
+| `scripts/train.py` | LoRA / QLoRA SFT (TRL + PEFT), loss mask check, adapter + loss log |
+| `scripts/rescore.py` | Re-score saved answers after a label fix, without calling the model |
+| `gpu/run_gpu_day.sh` | GPU day: setup → train → vLLM `--enable-lora` → 3 evals → `.tgz`; `DRY_RUN=1` on the laptop |
+| `scripts/plot.py` | `loss <run>`: train/val loss curve; `compare <labels>`: F1 per field + hallucination → `results/plots/` |
 | `scripts/analyze_errors.py` | Outcome table per field, most common hallucinated values, failure examples; compares runs |
 | `tests/` | Label rules and metric edge cases (`pytest`) |
 
@@ -44,6 +51,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/python scripts/prepare_data.py        # 3000 / 300 / 200 examples
 .venv/bin/python scripts/eval_extraction.py --label baseline              # Ollama llama3.2:3b
 .venv/bin/python scripts/eval_extraction.py --label baseline-json-mode --json-mode
+.venv/bin/python scripts/eval_extraction.py --label base-rag-3shot --fewshot 3
 .venv/bin/python scripts/analyze_errors.py baseline baseline-json-mode --field state
 .venv/bin/pytest -q
 ```
@@ -97,3 +105,67 @@ well below 46% without losing the 0.89 recall). Part of the measured hallucinati
 silver-label strictness (examples above), so the true error is somewhat lower and a perfect
 score is not reachable on these labels; base, RAG and fine-tuned are scored on the same
 labels, so the comparison stays fair.
+
+## Base + RAG (Day 3): 3 similar labelled train listings as few-shot examples
+
+`extraction/fewshot.py` finds the 3 most similar train listings (BM25 over words, digits
+removed) and puts them before the test listing as earlier user/assistant turns. Same model,
+same prompt, same 200 test listings (`results/base-rag-3shot.json`).
+
+| Metric | Zero-shot | + 3 retrieved examples |
+|---|---|---|
+| Micro precision / recall / F1 | 0.54 / 0.89 / 0.67 | 0.67 / 0.87 / **0.76** |
+| **Hallucination rate** | 46% | **25%** |
+| All 7 fields correct | 4.5% | **23%** |
+| JSON with nothing around it | 85% | 99.5% |
+| Prompt tokens (p50) / seconds per listing | ~420 / 3.1 | ~1,200 / 6.2 |
+
+| F1 per field | bedrooms | bathrooms | sq ft | price | pets | city | state |
+|---|---|---|---|---|---|---|---|
+| zero-shot | 0.79 | 0.73 | 0.86 | 0.61 | 0.14 | 0.83 | 0.65 |
+| base + RAG | 0.85 | 0.77 | 0.89 | 0.63 | 0.31 | 0.83 | 0.80 |
+
+Examples teach what instructions could not: state hallucinations fell from 71 to 18 and
+pets from 165 to 90 once the model *saw* listings where those fields stay null. The cost is
+a 3x longer prompt (2x slower here, and more KV cache per request on a server). This is the
+bar the fine-tuned model has to beat: the same behaviour without the extra prompt.
+
+## Training setup (Day 3)
+
+One code path for laptop and GPU: TRL `SFTTrainer` + PEFT (`scripts/train.py`); the GPU run
+only adds `--qlora` (4-bit NF4 base weights via bitsandbytes). Unsloth would train faster,
+but it is a second code path that can only be tested on a GPU; here the exact code that
+runs on the paid GPU has already run on the laptop.
+
+| Setting | Value | Why |
+|---|---|---|
+| Base model | `unsloth/Llama-3.2-3B-Instruct` | Same weights as meta-llama, not gated |
+| Method | QLoRA: NF4 4-bit base + double quant, 16-bit compute | ~3 GB weights: fits a free T4 |
+| LoRA | r=16, alpha=32, dropout 0.05, all linear layers | 24.3 M params (0.76%) |
+| Data format | prompt (system + user) / completion (assistant JSON) | TRL masks the prompt from the loss |
+| Optimizer | paged AdamW 8-bit, lr 2e-4, cosine, 5% warmup | Standard QLoRA recipe |
+| Batch | 8 x 2 accumulation = 16, max length 1024 | Longest example is 608 tokens |
+| Epochs | 2 (~375 steps), eval loss every 25 steps | Watch val loss for overfitting |
+
+**Loss mask check:** before training, `train.py` takes a real batch and prints which tokens
+carry loss. If more than half do, the prompt is not masked and it stops.
+
+**Laptop dry run** (`DRY_RUN=1 bash gpu/run_gpu_day.sh`, SmolLM2-135M on CPU, 32 examples,
+6 steps, ~1 min): loss mask 10.4% of tokens (the JSON + end token only), train loss
+0.62 → 0.33, val loss 0.36 → 0.28, adapter saved (r=16, all 7 linear layers, 19 MB in
+fp32), loss plot, 2 evals against Ollama, comparison plot and `.tgz` all produced. Not
+covered: vLLM with `--enable-lora` (no vLLM on macOS) and 4-bit QLoRA (needs CUDA).
+Apple MPS stalled after the first batch, so the dry run uses `--cpu`.
+
+### GPU day (Day 4)
+
+```bash
+# Kaggle T4 notebook or RunPod pod (Linux + CUDA):
+git clone <repo> && cd private-llm-platform/04-fine-tuning
+export HF_REPO=<user>/listings-lora HF_TOKEN=...   # optional, write token, only to push
+bash gpu/run_gpu_day.sh                           # setup, train, serve, eval, pack
+# then download gpu-day-llama3b-r16.tgz and STOP the GPU
+```
+
+The three variants are evaluated on the same vLLM server (fp16 base, same test set), so the
+comparison does not mix Ollama's 4-bit model with vLLM's 16-bit one.
