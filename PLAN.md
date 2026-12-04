@@ -169,10 +169,10 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ## Week 4 — Fine-tuning with LoRA/QLoRA (`04-fine-tuning/`)
 
 ### Day 1 — Concepts + dataset decision
-- [ ] Concepts: full fine-tuning vs LoRA vs QLoRA, rank/alpha/target modules,
-      loss masking (train on completions only), overfitting, **when to fine-tune vs RAG**
-- [ ] Find and inspect candidate real-estate listing datasets; decide (or switch to fallback)
-- [ ] Base model: `Llama-3.2-3B-Instruct` (same family as local Ollama model) — cheap to train and serve
+- [x] Concepts: full fine-tuning vs LoRA vs QLoRA, rank/alpha/target modules,
+      loss masking (train on completions only), overfitting, **when to fine-tune vs RAG** (`04-fine-tuning/CONCEPTS.md`, `scripts/lora_math.py`)
+- [x] Find and inspect candidate real-estate listing datasets; decide (or switch to fallback) (UCI Apartment for Rent Classified, 99K rows, CC BY 4.0; 4 HF candidates rejected)
+- [x] Base model: `Llama-3.2-3B-Instruct` (same family as local Ollama model) — cheap to train and serve (`unsloth/Llama-3.2-3B-Instruct`, ungated mirror; QLoRA fits a free T4)
 - ✅ Dataset chosen, `DATASET.md` documents source, license, size, task definition
 
 ### Day 2 — Dataset preparation + baseline

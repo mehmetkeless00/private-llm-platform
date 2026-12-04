@@ -452,3 +452,37 @@ verified on Colima. 66 tests. Milestone 3 done.
 **Open / next:** bigger generator (on a GPU day) for the remaining generation errors;
 missing documents (CFPB/HUD/FTC/Scotland); Turkish questions need a multilingual
 embedding model. Week 4: fine-tuning (LoRA/QLoRA).
+
+## 2026-12-04 — Week 4, Day 1: fine-tuning concepts + dataset decision
+**Dataset:** UCI *Apartment for Rent Classified* (99,492 US rental ads, Dec 2019,
+CC BY 4.0, DOI 10.24432/C5X623). Task: title + body → JSON (bedrooms, bathrooms,
+square_feet, price_usd_month, pets_allowed, city, state). Details: `04-fine-tuning/DATASET.md`.
+Rejected: 4 Hugging Face candidates (license "other", synthetic + NC, Spanish without
+descriptions, no description text). Fallbacks CUAD/FinQA not needed.
+
+| Label stated in the text? | bedrooms | city | sq ft | price | baths | state |
+|---|---|---|---|---|---|---|
+| share of rows | 74% | 73% | 48% | 29% | 27% | 20% |
+
+**Decision (labels):** a field gets the column value only if the text states it, else
+`null`. Reason: the columns come from the site, not the text; training on values the text
+does not contain teaches guessing (= hallucination). Amenities left out (labels too noisy).
+
+**Decision (split):** group split on the body with digits removed (same building text with
+another unit number = same group), train 3,000 / val 300 / test 200.
+
+**Concepts (numbers from `scripts/lora_math.py`, Llama-3.2-3B):**
+- Full FT: 16 bytes per trained weight with AdamW → 51 GB. LoRA r=16 on all 7 linear
+  layers: 24.3 M params (0.76%), ~49 MB adapter, ~7 GB. QLoRA (4-bit base): ~3 GB → a
+  free T4 is enough.
+- LoRA: W + (α/r)·B·A, B starts at 0 → training starts from the base model.
+- Loss masking: loss only on the assistant JSON; otherwise ~70% of the gradient teaches the
+  model to write listings.
+- Fine-tune for behaviour/format, RAG for knowledge that changes or must be cited.
+
+**Learned:**
+- Check that the label is in the input before choosing a task: "price" looked like the
+  most useful field and is missing from 71% of the texts.
+- Listings contain distractors ("More units available: ... $3,270/mo"): a good test that
+  the model reads this unit's facts rather than copying the first number.
+- 10% of listings are near-copies of another (same building): random splits would leak.
