@@ -43,8 +43,11 @@ retrieval hit@5 from 0.90 to 1.00 and manually checked answer accuracy from 87.5
 | `POST` | `/documents` | Multipart upload (`file`, optional `doc_id`, optional `region` like `uk`, `nz`, `au-nsw`): .pdf/.html/.txt/.md → chunks → Qdrant. Re-upload replaces. 415 bad type, 413 > 20 MB |
 | `GET` | `/documents` | `[{doc_id, chunks}]` |
 | `DELETE` | `/documents/{doc_id}` | 204, or 404 if unknown |
-| `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}]}`; 409 if no documents |
+| `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}], unverified_numbers}`; 409 if no documents |
 | `GET` | `/health` | `{status, chunks}`; 503 if Qdrant does not answer (used by the Docker health check) |
+
+`unverified_numbers`: numbers in the answer that are in neither the cited sources nor the
+question (a hallucination warning, see [Refusing unanswerable questions](#refusing-unanswerable-questions-day-6)).
 
 LLM/embedding backend errors map like in `01-ollama-api`: 503 unreachable, 504 timeout,
 502 bad response. Qdrant errors give 503 `vector store unavailable` instead of a 500.
@@ -76,6 +79,7 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `app/ingest.py` | Pipeline: file → pages → chunks → vectors → Qdrant |
 | `app/answer.py` | Numbered sources → prompt → llama3.2:3b → answer with `[n]` citations |
 | `app/main.py` | FastAPI app (endpoints above) |
+| `app/grounding.py` | Numbers in the answer missing from its cited sources (`unverified_numbers`) |
 | `app/retrieval.py` | `Retriever`: question → chunks for every option (dense / bm25 / hybrid with RRF, region filter, rerank). Used by the API and the eval scripts |
 | `app/bm25.py` | In-memory BM25 keyword index over chunk texts |
 | `app/regions.py` | Place names in a question → allowed regions (rules, no model) |
@@ -92,6 +96,7 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set for each retrieval config → hit@k, MRR → `results/retrieval*.{csv,json}` |
 | `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, number grounding → `results/answers*.{csv,json}` |
 | `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
+| `scripts/eval_threshold.py` | Best-match scores (dense, reranker) for answerable vs unanswerable questions → `results/threshold.json` |
 | `scripts/rescore_answers.py` | Re-score saved answers with current metrics + manual review, no new LLM calls |
 | `data/eval/manual_review.json` | Manual correctness review of every saved answer (the wrong ones, with reasons) |
 | `data/eval/questions.jsonl` | Eval set: 48 answerable + 6 unanswerable questions with gold document + pages |
@@ -104,7 +109,7 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ollama pull nomic-embed-text
 python scripts/qdrant_demo.py      # Qdrant in-process, no Docker needed
-pytest && ruff check .            # 64 tests, no Ollama needed (fake embedder, mocked LLM)
+pytest && ruff check .            # 66 tests, no Ollama needed (fake embedder, mocked LLM)
 ```
 
 `QDRANT_URL=http://localhost:6333` uses a Qdrant server instead of the in-process store.
@@ -303,6 +308,32 @@ Findings:
 - Lesson: grading *against a reference* is a much easier task than judging *faithfulness*,
   and a small judge must be calibrated before its numbers mean anything. A larger judge
   model (on the GPU day) is the fix; the manual review stays the ground truth here.
+
+### Refusing unanswerable questions (Day 6)
+
+The prompt makes the model refuse 5 of the 6 unanswerable questions; the stamp-duty question
+(q53) gets an invented answer in every run. Could a **retrieval score threshold** refuse it
+before the LLM is called? `scripts/eval_threshold.py` records the best-match score of every
+question (after the region filter):
+
+| Best-match score | answerable (48): lowest | unanswerable (6) | best threshold |
+|---|---|---|---|
+| dense cosine | 0.707 | Scotland: no chunks · Airbnb 0.58 · live mortgage rate 0.66 · Germany 0.76 · **stamp duty 0.78** · Ontario 0.79 | 0.68: refuses 3/6, blocks 0/48 |
+| reranker (cross-encoder) | -3.93 | live rate -6.0 · Airbnb -3.5 · Ontario -2.5 · Germany -2.0 · **stamp duty +3.1** | -1.9: refuses 5/6, blocks 1/48 |
+
+**Not shipped.** Every question a threshold catches is one the model already refuses, and
+the one that matters, stamp duty, scores like a normal question: the documents *are* about
+stamp duty ("a tax on homes costing more than £125,000"), they just do not contain the rate
+asked for. A threshold measures "is the topic here?", not "is the answer here?". With 48
+answerable questions the dense margin (0.68 vs 0.707) is also too thin to trust.
+
+**Shipped instead: an answer-side check.** The number-grounding check from the answer eval
+now runs in `/ask` (`app/grounding.py`): numbers that appear in neither the cited sources
+nor the question are returned as `unverified_numbers`. On the real pipeline it flags the
+stamp-duty answers (`"12", "240000"` in the k=8 run; `"0", "125000"` in a UK-only run,
+where £125,000 is real but comes from a source the answer did not cite) and stays empty on
+correct answers, except for law years such as "Tenant Fees Act 2019". It is a warning
+for the UI ("check this figure"), not a refusal, because of those false alarms.
 
 ## Findings so far
 

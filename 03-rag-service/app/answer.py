@@ -5,6 +5,8 @@ import re
 
 import httpx
 
+from app.grounding import ungrounded_numbers
+
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "llama3.2:3b")
 NUM_CTX = 4096  # room for ~5 chunks of ~260 tokens + instructions + answer
@@ -60,7 +62,11 @@ def generate(messages: list[dict], client: httpx.Client | None = None) -> str:
 
 def answer(question: str, hits: list[dict], client: httpx.Client | None = None) -> dict:
     if not hits:
-        return {"answer": "I don't know based on the documents.", "sources": []}
+        return {
+            "answer": "I don't know based on the documents.",
+            "sources": [],
+            "unverified_numbers": [],
+        }
     text = generate(build_messages(question, hits), client)
     used = cited_numbers(text, len(hits))
     sources = [
@@ -74,4 +80,10 @@ def answer(question: str, hits: list[dict], client: httpx.Client | None = None) 
         }
         for i, h in enumerate(hits, 1)
     ]
-    return {"answer": text, "sources": sources}
+    # Numbers the user typed ("a £2 million home") are not claims of the model.
+    checked = [h["text"] for i, h in enumerate(hits, 1) if i in used] or [h["text"] for h in hits]
+    return {
+        "answer": text,
+        "sources": sources,
+        "unverified_numbers": ungrounded_numbers(text, [*checked, question]),
+    }

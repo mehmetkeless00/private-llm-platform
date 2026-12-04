@@ -374,3 +374,81 @@ Installed Colima + Docker CLI + Compose with Homebrew (`colima start --cpu 2 --m
 - Downloading a model at startup (reranker, ~3 min) blocks readiness. Cache it in a volume
   or, better, bake it into the image / an init container.
 - Ports bound to `127.0.0.1` only: Qdrant and the API have no auth yet.
+
+## 2026-12-04 — Week 3, Day 6: catch-up
+**Score threshold for "I don't know" (open since Day 2):** `scripts/eval_threshold.py`
+records the best-match score of all 54 eval questions. Dense cosine: answerable ≥ 0.707,
+unanswerable 0.58-0.79; threshold 0.68 refuses 3/6 with 0 blocked. Reranker: threshold
+-1.9 refuses 5/6 but blocks 1/48. **Not shipped:** every caught question is one the LLM
+already refuses, and stamp duty (the one it hallucinates) scores like a normal question
+(cosine 0.78, reranker +3.1): the docs are about stamp duty, they just lack the rate.
+A threshold answers "is the topic here?", not "is the answer here?".
+
+**Shipped instead:** the number-grounding check moved from the eval script to the API
+(`app/grounding.py`); `/ask` returns `unverified_numbers` (numbers in neither the cited
+sources nor the question). Real pipeline: flags the stamp-duty answers ("12", "240000";
+"0", "125000" where £125,000 came from an uncited source); empty on correct answers except
+law years ("Act 2019"). A warning for the UI, not a refusal. 66 tests.
+
+**PLAN catch-up:** Week 2 Colima/Docker item done (in Week 3 Day 5); corpus licence: site
+terms in CORPUS.md, per-PDF notices not checked (corpus stays local, never committed).
+
+**Learned:** a negative result is a result. Measuring the threshold took ~5 min and showed
+it would add a knob that does not fix the failure. Hallucination checks belong on the
+answer side (is each claim in the sources?), retrieval scores only say "on topic".
+
+## 2026-12-04 — Week 2 recap (written late)
+**Built:** `02-vllm-benchmark`: own benchmark client (`bench.py`, TTFT/TPOT/ITL/throughput),
+GSM8K quality check, `run_all.sh` that starts/stops vLLM per variant; dry-run against
+Ollama first, then one free Kaggle T4 run (Qwen2.5-3B AWQ / GPTQ / FP16, 52 min, $0).
+RAG foundations: embeddings, cosine similarity, chunking, Qdrant. Milestone 2 done.
+
+| Key numbers (T4, Qwen2.5-3B) | AWQ | GPTQ | FP16 |
+|---|---|---|---|
+| tok/s, 1 user | 69.8 | 70.6 | 18.5 |
+| tok/s, 64 users | 534.8 | 533.7 | 489.6 |
+| KV cache tokens | 292,864 | 292,864 | 180,224 |
+| GSM8K (200) | 82.0% | 77.5% | 82.5% |
+
+**Biggest lessons:**
+1. Decode is memory-bandwidth bound: INT4 is 3.8x faster for 1 user, only 1.09x at 64
+   users (compute bound + dequantization). Whether quantization "is faster" depends on load.
+2. Smaller weights free GPU memory for KV cache (+63%) → more concurrent users.
+3. vLLM's PagedAttention + continuous batching: 4 users cost almost nothing per user
+   (TPOT 11.6 → 12.4 ms); Ollama's fixed slots do not scale like that.
+4. Make the GPU day boring: everything dry-run locally, paid/limited time only for the run.
+   Cloud notebooks are ephemeral: copy results off.
+5. Embeddings: English works (gap ~0.25), Turkish barely (~0.07) with nomic-embed-text.
+
+**GPU spend so far:** $0.
+
+## 2026-12-04 — Week 3 recap
+**Built:** `03-rag-service`: upload (PDF/HTML/text, `region`) → chunk → embed → Qdrant;
+`/ask` with hybrid search (dense + BM25, RRF), jurisdiction filter, optional cross-encoder
+reranker, cited answers, `unverified_numbers` warning. Eval set of 48 + 6 hand-written
+questions over 27 documents; retrieval and answer evals; Docker Compose (rag + Qdrant)
+verified on Colima. 66 tests. Milestone 3 done.
+
+| Key numbers | Baseline (dense) | Final default (hybrid+region) |
+|---|---|---|
+| retrieval hit@5 / MRR | 0.896 / 0.726 | 1.000 / 0.851 |
+| answers correct (manual, k=4) | 87.5% | 93.8% |
+| answers citing a gold page | 79.2% | 91.7% |
+| unanswerable refused | 5/6 | 5/6 |
+| retrieval latency / answer time | 27 ms / 6.2 s | 41 ms / 7.0 s |
+
+**Biggest lessons:**
+1. Evaluate retrieval and generation separately (hit@k vs "gold in prompt" vs correct):
+   it tells you which half to fix. After the fixes, the errors left are generation errors.
+2. Fix the failure you measured: "wrong jurisdiction" → a metadata filter beat fancier
+   models. Hybrid search helps because dense and BM25 miss different questions.
+3. A small LLM judge must be calibrated: the 3B judge was usable with a reference, useless
+   for faithfulness. Manual review stays ground truth; rule checks (numbers) fill the gap.
+4. Retrieval scores say "on topic", not "answer present": no threshold catches the
+   stamp-duty hallucination; an answer-side check does.
+5. Containers: models stay on the host (no GPU in Docker on macOS); health checks that
+   touch dependencies; a successful build is not a working image.
+
+**Open / next:** bigger generator (on a GPU day) for the remaining generation errors;
+missing documents (CFPB/HUD/FTC/Scotland); Turkish questions need a multilingual
+embedding model. Week 4: fine-tuning (LoRA/QLoRA).

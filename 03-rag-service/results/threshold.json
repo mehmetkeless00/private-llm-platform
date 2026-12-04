@@ -1,0 +1,1123 @@
+{
+  "rows": [
+    {
+      "id": "q01",
+      "answerable": true,
+      "question": "In England, what is the largest tenancy deposit a landlord can ask for when the yearly rent is under £50,000?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8388,
+      "rerank": 4.024,
+      "rerank_top_doc": "uk_06_tenant_fees_act_2019_guidance_for_tenant"
+    },
+    {
+      "id": "q02",
+      "answerable": true,
+      "question": "In England, how quickly must a landlord give back a holding deposit?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8442,
+      "rerank": 6.063,
+      "rerank_top_doc": "uk_06_tenant_fees_act_2019_guidance_for_tenant"
+    },
+    {
+      "id": "q03",
+      "answerable": true,
+      "question": "In England, how much can I be charged for adding a person to my tenancy agreement?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.7821,
+      "rerank": 7.071,
+      "rerank_top_doc": "uk_06_tenant_fees_act_2019_guidance_for_tenant"
+    },
+    {
+      "id": "q04",
+      "answerable": true,
+      "question": "In England, how late must rent be before the landlord can charge interest on it?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.818,
+      "rerank": 7.129,
+      "rerank_top_doc": "uk_06_tenant_fees_act_2019_guidance_for_tenant"
+    },
+    {
+      "id": "q05",
+      "answerable": true,
+      "question": "In England, what is the highest interest rate a landlord can charge on late rent?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8066,
+      "rerank": 5.216,
+      "rerank_top_doc": "uk_06_tenant_fees_act_2019_guidance_for_tenant"
+    },
+    {
+      "id": "q06",
+      "answerable": true,
+      "question": "In England, what fine can a landlord get for not fixing missing smoke or carbon monoxide alarms after a remedial notice?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8229,
+      "rerank": 2.964,
+      "rerank_top_doc": "uk_07_smoke_and_carbon_monoxide_alarm_regulati"
+    },
+    {
+      "id": "q07",
+      "answerable": true,
+      "question": "In England, is the smoke alarm penalty charged per landlord or per breach?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8098,
+      "rerank": 3.467,
+      "rerank_top_doc": "uk_07_smoke_and_carbon_monoxide_alarm_regulati"
+    },
+    {
+      "id": "q08",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, how much notice must a landlord give for a rent increase, and which form do they use?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8096,
+      "rerank": 4.552,
+      "rerank_top_doc": "uk_04_the_renters_rights_act_information_sheet"
+    },
+    {
+      "id": "q09",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, how much notice does a tenant need to give to end a periodic tenancy?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8774,
+      "rerank": 6.37,
+      "rerank_top_doc": "uk_05_written_information_that_must_be_given_t"
+    },
+    {
+      "id": "q10",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, can a landlord evict me to sell the house in the first year of my tenancy?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8257,
+      "rerank": 3.797,
+      "rerank_top_doc": "uk_01_guide_to_the_renters_rights_act"
+    },
+    {
+      "id": "q11",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, how many months of rent arrears make eviction mandatory?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8041,
+      "rerank": 5.647,
+      "rerank_top_doc": "uk_01_guide_to_the_renters_rights_act"
+    },
+    {
+      "id": "q12",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, what is the maximum rent repayment order a landlord can be made to pay?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8012,
+      "rerank": 5.12,
+      "rerank_top_doc": "uk_01_guide_to_the_renters_rights_act"
+    },
+    {
+      "id": "q13",
+      "answerable": true,
+      "question": "In England, after a landlord evicts tenants because they want to sell, how long until they can re-let the property?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8234,
+      "rerank": 4.989,
+      "rerank_top_doc": "uk_01_guide_to_the_renters_rights_act"
+    },
+    {
+      "id": "q14",
+      "answerable": true,
+      "question": "In England, above what cost per leaseholder must a landlord consult leaseholders before major works?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8179,
+      "rerank": 6.525,
+      "rerank_top_doc": "uk_10_how_to_lease"
+    },
+    {
+      "id": "q15",
+      "answerable": true,
+      "question": "In England, how many years does a statutory lease extension add for a flat?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.7997,
+      "rerank": 6.742,
+      "rerank_top_doc": "uk_10_how_to_lease"
+    },
+    {
+      "id": "q16",
+      "answerable": true,
+      "question": "In England, how long must I wait after a social landlord's complaints process ends before going to the Housing Ombudsman directly?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.7728,
+      "rerank": 5.899,
+      "rerank_top_doc": "uk_10_how_to_lease"
+    },
+    {
+      "id": "q17",
+      "answerable": true,
+      "question": "In England, why should I worry about buying a leasehold flat with less than 80 years left on the lease?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.7976,
+      "rerank": 4.317,
+      "rerank_top_doc": "uk_08_how_to_buy_a_home"
+    },
+    {
+      "id": "q18",
+      "answerable": true,
+      "question": "In England, how long is an Energy Performance Certificate valid when selling a home?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.7756,
+      "rerank": 2.596,
+      "rerank_top_doc": "uk_09_how_to_sell_a_home"
+    },
+    {
+      "id": "q19",
+      "answerable": true,
+      "question": "Under the Right to Buy scheme in England, what is the maximum cash discount now?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.8397,
+      "rerank": 7.805,
+      "rerank_top_doc": "uk_11_your_right_to_buy_your_home_a_guide"
+    },
+    {
+      "id": "q20",
+      "answerable": true,
+      "question": "Under the Right to Buy scheme in England, how long do I have to appeal a refusal for an elderly persons' dwelling?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.829,
+      "rerank": 4.626,
+      "rerank_top_doc": "uk_11_your_right_to_buy_your_home_a_guide"
+    },
+    {
+      "id": "q21",
+      "answerable": true,
+      "question": "In the US, how many days do home buyers get to check a pre-1978 house for lead-based paint?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.8299,
+      "rerank": 5.883,
+      "rerank_top_doc": "us_20_epa_protect_your_family_from_lead_in_you"
+    },
+    {
+      "id": "q22",
+      "answerable": true,
+      "question": "In the US, what is the minimum duration of a radon test when buying a house?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.8402,
+      "rerank": 3.802,
+      "rerank_top_doc": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r"
+    },
+    {
+      "id": "q23",
+      "answerable": true,
+      "question": "In the US, for a short-term radon test, how long must the house be kept closed before the test starts?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.8892,
+      "rerank": 7.206,
+      "rerank_top_doc": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r"
+    },
+    {
+      "id": "q24",
+      "answerable": true,
+      "question": "In the US, at what radon level does EPA recommend fixing the home?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.8517,
+      "rerank": 7.129,
+      "rerank_top_doc": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r"
+    },
+    {
+      "id": "q25",
+      "answerable": true,
+      "question": "In the US, how fast should water-damaged areas be dried to prevent mold?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.7509,
+      "rerank": 4.798,
+      "rerank_top_doc": "us_22_epa_a_brief_guide_to_mold_moisture_and_y"
+    },
+    {
+      "id": "q26",
+      "answerable": true,
+      "question": "In the US, what indoor humidity does EPA recommend to limit mold?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.8047,
+      "rerank": 1.947,
+      "rerank_top_doc": "us_22_epa_a_brief_guide_to_mold_moisture_and_y"
+    },
+    {
+      "id": "q27",
+      "answerable": true,
+      "question": "Under the US Fair Housing Act, what share of units must have a resident aged 55 or older for the senior housing exemption?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.8245,
+      "rerank": 4.873,
+      "rerank_top_doc": "us_23_24_cfr_part_100_fair_housing_act_discrim"
+    },
+    {
+      "id": "q28",
+      "answerable": true,
+      "question": "Under the US ability-to-repay rule, what is the longest loan term a qualified mortgage can have?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.7073,
+      "rerank": -3.93,
+      "rerank_top_doc": "us_24_12_cfr_1026_43_ability_to_repay_rule_202"
+    },
+    {
+      "id": "q29",
+      "answerable": true,
+      "question": "In New South Wales, what is the maximum rental bond a landlord can ask for?",
+      "regions": [
+        "au-nsw"
+      ],
+      "dense": 0.7806,
+      "rerank": 1.917,
+      "rerank_top_doc": "au_28_nsw_residential_tenancy_agreement_septem"
+    },
+    {
+      "id": "q30",
+      "answerable": true,
+      "question": "In New South Wales, how much written notice is needed before a rent increase?",
+      "regions": [
+        "au-nsw"
+      ],
+      "dense": 0.7607,
+      "rerank": 1.806,
+      "rerank_top_doc": "au_28_nsw_residential_tenancy_agreement_septem"
+    },
+    {
+      "id": "q31",
+      "answerable": true,
+      "question": "In New South Wales, how much notice must a tenant get before the property is shown to buyers?",
+      "regions": [
+        "au-nsw"
+      ],
+      "dense": 0.7873,
+      "rerank": 2.549,
+      "rerank_top_doc": "au_28_nsw_residential_tenancy_agreement_septem"
+    },
+    {
+      "id": "q32",
+      "answerable": true,
+      "question": "In Queensland, how often can rent be increased?",
+      "regions": [
+        "au-qld"
+      ],
+      "dense": 0.7724,
+      "rerank": 3.276,
+      "rerank_top_doc": "au_31_managing_general_tenancies_in_queensland"
+    },
+    {
+      "id": "q33",
+      "answerable": true,
+      "question": "In Queensland, how much notice is required for a rent increase?",
+      "regions": [
+        "au-qld"
+      ],
+      "dense": 0.8101,
+      "rerank": 2.465,
+      "rerank_top_doc": "au_30_queensland_form_17a_pocket_guide_for_ten"
+    },
+    {
+      "id": "q34",
+      "answerable": true,
+      "question": "In Queensland, how long does the property manager have to lodge the bond with the RTA?",
+      "regions": [
+        "au-qld"
+      ],
+      "dense": 0.7991,
+      "rerank": 6.083,
+      "rerank_top_doc": "au_31_managing_general_tenancies_in_queensland"
+    },
+    {
+      "id": "q35",
+      "answerable": true,
+      "question": "In Queensland, what is the maximum bond, and does it depend on the weekly rent?",
+      "regions": [
+        "au-qld"
+      ],
+      "dense": 0.8094,
+      "rerank": -0.904,
+      "rerank_top_doc": "au_32_queensland_fact_sheet_general_tenancy_ag"
+    },
+    {
+      "id": "q36",
+      "answerable": true,
+      "question": "In Queensland, how often must tenants test and clean smoke alarms?",
+      "regions": [
+        "au-qld"
+      ],
+      "dense": 0.8691,
+      "rerank": 7.723,
+      "rerank_top_doc": "au_31_managing_general_tenancies_in_queensland"
+    },
+    {
+      "id": "q37",
+      "answerable": true,
+      "question": "In Victoria, how much notice must a rental provider give before a rent increase?",
+      "regions": [
+        "au-vic"
+      ],
+      "dense": 0.8731,
+      "rerank": 8.096,
+      "rerank_top_doc": "au_33_victoria_renters_guide"
+    },
+    {
+      "id": "q38",
+      "answerable": true,
+      "question": "In Victoria, how long do renters have to ask for a rent assessment after a rent increase notice?",
+      "regions": [
+        "au-vic"
+      ],
+      "dense": 0.8707,
+      "rerank": 6.914,
+      "rerank_top_doc": "au_33_victoria_renters_guide"
+    },
+    {
+      "id": "q39",
+      "answerable": true,
+      "question": "In Victoria, how much rent in advance can I be asked to pay if rent is paid weekly?",
+      "regions": [
+        "au-vic"
+      ],
+      "dense": 0.803,
+      "rerank": 7.507,
+      "rerank_top_doc": "au_33_victoria_renters_guide"
+    },
+    {
+      "id": "q40",
+      "answerable": true,
+      "question": "In New Zealand, how much notice must a landlord give for a rent increase, and how often can rent rise?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.8422,
+      "rerank": 4.799,
+      "rerank_top_doc": "nz_34_residential_tenancy_agreement"
+    },
+    {
+      "id": "q41",
+      "answerable": true,
+      "question": "In New Zealand, what is the maximum pet bond?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.7395,
+      "rerank": 0.19,
+      "rerank_top_doc": "nz_37_your_guide_to_good_renting"
+    },
+    {
+      "id": "q42",
+      "answerable": true,
+      "question": "In New Zealand, how much notice does a landlord need to inspect the property?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.8596,
+      "rerank": 5.515,
+      "rerank_top_doc": "nz_37_your_guide_to_good_renting"
+    },
+    {
+      "id": "q43",
+      "answerable": true,
+      "question": "In New Zealand, how long does a landlord have to answer a tenant's request to keep a pet?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.8392,
+      "rerank": 6.355,
+      "rerank_top_doc": "nz_34_residential_tenancy_agreement"
+    },
+    {
+      "id": "q44",
+      "answerable": true,
+      "question": "In New Zealand, how much notice ends a flat or house sharing agreement?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.7861,
+      "rerank": -0.057,
+      "rerank_top_doc": "nz_35_flat_house_sharing_agreement"
+    },
+    {
+      "id": "q45",
+      "answerable": true,
+      "question": "In a New Zealand boarding house, how much notice must the landlord give for new house rules?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.8347,
+      "rerank": 6.74,
+      "rerank_top_doc": "nz_36_boarding_house_tenancy_agreement"
+    },
+    {
+      "id": "q46",
+      "answerable": true,
+      "question": "In New Zealand, what counts as a short fixed-term tenancy?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.7911,
+      "rerank": -0.422,
+      "rerank_top_doc": "nz_37_your_guide_to_good_renting"
+    },
+    {
+      "id": "q47",
+      "answerable": true,
+      "question": "Under the New Zealand healthy homes standards, how big must openable windows be in a living room or bedroom?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.7943,
+      "rerank": 3.891,
+      "rerank_top_doc": "nz_38_healthy_homes_standards_compliance_state"
+    },
+    {
+      "id": "q48",
+      "answerable": true,
+      "question": "In New Zealand, what is the fine for installing or repairing foil insulation in a home with electrics?",
+      "regions": [
+        "nz"
+      ],
+      "dense": 0.8625,
+      "rerank": 5.969,
+      "rerank_top_doc": "nz_38_healthy_homes_standards_compliance_state"
+    },
+    {
+      "id": "q49",
+      "answerable": false,
+      "question": "In Scotland, how much notice must a landlord give for a rent increase?",
+      "regions": [
+        "scot"
+      ],
+      "dense": null,
+      "rerank": null,
+      "rerank_top_doc": null
+    },
+    {
+      "id": "q50",
+      "answerable": false,
+      "question": "In Germany, what is the maximum rental deposit (Mietkaution)?",
+      "regions": null,
+      "dense": 0.7555,
+      "rerank": -1.996,
+      "rerank_top_doc": "uk_06_tenant_fees_act_2019_guidance_for_tenant"
+    },
+    {
+      "id": "q51",
+      "answerable": false,
+      "question": "What is today's average 30-year fixed mortgage rate in the US?",
+      "regions": [
+        "us"
+      ],
+      "dense": 0.655,
+      "rerank": -6.049,
+      "rerank_top_doc": "us_24_12_cfr_1026_43_ability_to_repay_rule_202"
+    },
+    {
+      "id": "q52",
+      "answerable": false,
+      "question": "In Ontario, Canada, what is the rent increase guideline for this year?",
+      "regions": null,
+      "dense": 0.787,
+      "rerank": -2.549,
+      "rerank_top_doc": "au_33_victoria_renters_guide"
+    },
+    {
+      "id": "q53",
+      "answerable": false,
+      "question": "In England, what is the stamp duty land tax rate on a £2 million second home?",
+      "regions": [
+        "uk"
+      ],
+      "dense": 0.7782,
+      "rerank": 3.095,
+      "rerank_top_doc": "uk_09_how_to_sell_a_home"
+    },
+    {
+      "id": "q54",
+      "answerable": false,
+      "question": "How do I list my apartment on Airbnb?",
+      "regions": null,
+      "dense": 0.5791,
+      "rerank": -3.478,
+      "rerank_top_doc": "au_31_managing_general_tenancies_in_queensland"
+    }
+  ],
+  "sweep": {
+    "dense": [
+      {
+        "threshold": 0.5791,
+        "unanswerable_refused": 2,
+        "answerable_blocked": 0
+      },
+      {
+        "threshold": 0.655,
+        "unanswerable_refused": 3,
+        "answerable_blocked": 0
+      },
+      {
+        "threshold": 0.7073,
+        "unanswerable_refused": 3,
+        "answerable_blocked": 1
+      },
+      {
+        "threshold": 0.7395,
+        "unanswerable_refused": 3,
+        "answerable_blocked": 2
+      },
+      {
+        "threshold": 0.7509,
+        "unanswerable_refused": 3,
+        "answerable_blocked": 3
+      },
+      {
+        "threshold": 0.7555,
+        "unanswerable_refused": 4,
+        "answerable_blocked": 3
+      },
+      {
+        "threshold": 0.7607,
+        "unanswerable_refused": 4,
+        "answerable_blocked": 4
+      },
+      {
+        "threshold": 0.7724,
+        "unanswerable_refused": 4,
+        "answerable_blocked": 5
+      },
+      {
+        "threshold": 0.7728,
+        "unanswerable_refused": 4,
+        "answerable_blocked": 6
+      },
+      {
+        "threshold": 0.7756,
+        "unanswerable_refused": 4,
+        "answerable_blocked": 7
+      },
+      {
+        "threshold": 0.7782,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 7
+      },
+      {
+        "threshold": 0.7806,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 8
+      },
+      {
+        "threshold": 0.7821,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 9
+      },
+      {
+        "threshold": 0.7861,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 10
+      },
+      {
+        "threshold": 0.787,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 10
+      },
+      {
+        "threshold": 0.7873,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 11
+      },
+      {
+        "threshold": 0.7911,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 12
+      },
+      {
+        "threshold": 0.7943,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 13
+      },
+      {
+        "threshold": 0.7976,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 14
+      },
+      {
+        "threshold": 0.7991,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 15
+      },
+      {
+        "threshold": 0.7997,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 16
+      },
+      {
+        "threshold": 0.8012,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 17
+      },
+      {
+        "threshold": 0.803,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 18
+      },
+      {
+        "threshold": 0.8041,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 19
+      },
+      {
+        "threshold": 0.8047,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 20
+      },
+      {
+        "threshold": 0.8066,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 21
+      },
+      {
+        "threshold": 0.8094,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 22
+      },
+      {
+        "threshold": 0.8096,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 23
+      },
+      {
+        "threshold": 0.8098,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 24
+      },
+      {
+        "threshold": 0.8101,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 25
+      },
+      {
+        "threshold": 0.8179,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 26
+      },
+      {
+        "threshold": 0.818,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 27
+      },
+      {
+        "threshold": 0.8229,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 28
+      },
+      {
+        "threshold": 0.8234,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 29
+      },
+      {
+        "threshold": 0.8245,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 30
+      },
+      {
+        "threshold": 0.8257,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 31
+      },
+      {
+        "threshold": 0.829,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 32
+      },
+      {
+        "threshold": 0.8299,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 33
+      },
+      {
+        "threshold": 0.8347,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 34
+      },
+      {
+        "threshold": 0.8388,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 35
+      },
+      {
+        "threshold": 0.8392,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 36
+      },
+      {
+        "threshold": 0.8397,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 37
+      },
+      {
+        "threshold": 0.8402,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 38
+      },
+      {
+        "threshold": 0.8422,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 39
+      },
+      {
+        "threshold": 0.8442,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 40
+      },
+      {
+        "threshold": 0.8517,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 41
+      },
+      {
+        "threshold": 0.8596,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 42
+      },
+      {
+        "threshold": 0.8625,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 43
+      },
+      {
+        "threshold": 0.8691,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 44
+      },
+      {
+        "threshold": 0.8707,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 45
+      },
+      {
+        "threshold": 0.8731,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 46
+      },
+      {
+        "threshold": 0.8774,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 47
+      },
+      {
+        "threshold": 0.8892,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 48
+      }
+    ],
+    "rerank": [
+      {
+        "threshold": -6.049,
+        "unanswerable_refused": 2,
+        "answerable_blocked": 0
+      },
+      {
+        "threshold": -3.93,
+        "unanswerable_refused": 2,
+        "answerable_blocked": 1
+      },
+      {
+        "threshold": -3.478,
+        "unanswerable_refused": 3,
+        "answerable_blocked": 1
+      },
+      {
+        "threshold": -2.549,
+        "unanswerable_refused": 4,
+        "answerable_blocked": 1
+      },
+      {
+        "threshold": -1.996,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 1
+      },
+      {
+        "threshold": -0.904,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 2
+      },
+      {
+        "threshold": -0.422,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 3
+      },
+      {
+        "threshold": -0.057,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 4
+      },
+      {
+        "threshold": 0.19,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 5
+      },
+      {
+        "threshold": 1.806,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 6
+      },
+      {
+        "threshold": 1.917,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 7
+      },
+      {
+        "threshold": 1.947,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 8
+      },
+      {
+        "threshold": 2.465,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 9
+      },
+      {
+        "threshold": 2.549,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 10
+      },
+      {
+        "threshold": 2.596,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 11
+      },
+      {
+        "threshold": 2.964,
+        "unanswerable_refused": 5,
+        "answerable_blocked": 12
+      },
+      {
+        "threshold": 3.095,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 12
+      },
+      {
+        "threshold": 3.276,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 13
+      },
+      {
+        "threshold": 3.467,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 14
+      },
+      {
+        "threshold": 3.797,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 15
+      },
+      {
+        "threshold": 3.802,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 16
+      },
+      {
+        "threshold": 3.891,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 17
+      },
+      {
+        "threshold": 4.024,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 18
+      },
+      {
+        "threshold": 4.317,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 19
+      },
+      {
+        "threshold": 4.552,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 20
+      },
+      {
+        "threshold": 4.626,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 21
+      },
+      {
+        "threshold": 4.798,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 22
+      },
+      {
+        "threshold": 4.799,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 23
+      },
+      {
+        "threshold": 4.873,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 24
+      },
+      {
+        "threshold": 4.989,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 25
+      },
+      {
+        "threshold": 5.12,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 26
+      },
+      {
+        "threshold": 5.216,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 27
+      },
+      {
+        "threshold": 5.515,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 28
+      },
+      {
+        "threshold": 5.647,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 29
+      },
+      {
+        "threshold": 5.883,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 30
+      },
+      {
+        "threshold": 5.899,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 31
+      },
+      {
+        "threshold": 5.969,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 32
+      },
+      {
+        "threshold": 6.063,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 33
+      },
+      {
+        "threshold": 6.083,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 34
+      },
+      {
+        "threshold": 6.355,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 35
+      },
+      {
+        "threshold": 6.37,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 36
+      },
+      {
+        "threshold": 6.525,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 37
+      },
+      {
+        "threshold": 6.74,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 38
+      },
+      {
+        "threshold": 6.742,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 39
+      },
+      {
+        "threshold": 6.914,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 40
+      },
+      {
+        "threshold": 7.071,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 41
+      },
+      {
+        "threshold": 7.129,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 43
+      },
+      {
+        "threshold": 7.206,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 44
+      },
+      {
+        "threshold": 7.507,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 45
+      },
+      {
+        "threshold": 7.723,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 46
+      },
+      {
+        "threshold": 7.805,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 47
+      },
+      {
+        "threshold": 8.096,
+        "unanswerable_refused": 6,
+        "answerable_blocked": 48
+      }
+    ]
+  }
+}

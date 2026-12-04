@@ -22,7 +22,6 @@ summary row -> results/answers.csv.
 import argparse
 import csv
 import json
-import re
 import sys
 import time
 from pathlib import Path
@@ -37,6 +36,7 @@ from eval_retrieval import ALL_CONFIGS, is_gold, region_of_doc  # noqa: E402
 
 from app import answer as answer_mod  # noqa: E402
 from app.embeddings import Embedder  # noqa: E402
+from app.grounding import numbers_in, ungrounded_numbers  # noqa: E402, F401
 from app.ingest import ingest  # noqa: E402
 from app.retrieval import Retriever  # noqa: E402
 from app.store import ChunkStore  # noqa: E402
@@ -51,25 +51,6 @@ Candidate answer: {candidate}
 Does the candidate answer state the same key facts as the reference (same numbers, periods,
 amounts, yes/no)? Extra correct detail is fine. A missing or different key fact is wrong.
 Reply with exactly one word: CORRECT or INCORRECT."""
-
-CITATION = re.compile(r"\[\d+\]")
-# The model often repeats the source label "(uk_09_how_to_sell_a_home, page 4)": those
-# numbers are not claims, so they are removed before checking.
-SOURCE_LABEL = re.compile(r"\b[a-z]{2}_\d+_[a-z0-9_]+|\bpages? \d+", re.IGNORECASE)
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-
-
-def numbers_in(text: str) -> set[str]:
-    """'£50,000 within 24-48 hours [1]' -> {'50000', '24', '48'} (citations ignored)."""
-    text = SOURCE_LABEL.sub(" ", CITATION.sub(" ", text))
-    return {n.replace(",", "") for n in NUMBER.findall(text)}
-
-
-def ungrounded_numbers(answer: str, source_texts: list[str]) -> list[str]:
-    """Numbers the answer states that do not appear in the sources it cites. Numbers are
-    the key facts in this domain (days, weeks, £, %), and an invented number is the most
-    harmful hallucination here. Blind to wrong claims without numbers."""
-    return sorted(numbers_in(answer) - numbers_in(" ".join(source_texts)))
 
 
 def judge(client: httpx.Client, prompt: str, yes: str) -> bool:

@@ -117,17 +117,17 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Milestone interview (3 questions)
 
 ### Day 5 — RAG foundations
-- [ ] Install Colima + Docker CLI (limit VM to ~3 GB RAM); run Qdrant container
+- [x] Install Colima + Docker CLI (limit VM to ~3 GB RAM); run Qdrant container (done in Week 3 Day 5: VM 2 GB, Qdrant in compose)
 - [x] Concepts: embeddings, cosine similarity, chunking, vector index (HNSW)
 - [x] Pick a local embedding model: `nomic-embed-text` (corpus is English; weak on Turkish)
 - [x] Script: embed 20 sentences, store in Qdrant, run similarity queries (Qdrant local mode, no Docker yet)
 - ✅ Query returns sensible nearest neighbours from Qdrant
 
 ### Day 6 — Buffer
-- [ ] Catch up on anything unfinished
+- [x] Catch up on anything unfinished
 - [x] Select the RAG corpus: 38 candidate documents, 4 countries (`03-rag-service/CORPUS.md`)
-- [ ] Download the corpus and check the license notice inside each document
-- [ ] Weekly recap in `NOTES.md`
+- [x] Download the corpus and check the license notice inside each document (27 of 38 downloaded; site-level terms in `CORPUS.md`, per-PDF notices not checked: corpus is local-only, never committed or published)
+- [x] Weekly recap in `NOTES.md`
 
 ---
 
@@ -142,7 +142,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 2 — Retrieval + cited answers
 - [x] `POST /ask`: retrieve top-k → prompt with numbered sources → answer with `[1]`-style citations
 - [x] Response includes sources (doc name, page, snippet); "I don't know" via the prompt
-- [ ] "I don't know" from a retrieval score threshold (tune it on the Day 3 eval set) — still open: 1 of 6 unanswerable (stamp duty) is answered anyway
+- [x] "I don't know" from a retrieval score threshold (tune it on the Day 3 eval set) — tested on Day 6, not shipped: the stamp-duty question scores like an answerable one; `unverified_numbers` warning instead
 - ✅ `/ask` returns an answer with correct, clickable sources
 
 ### Day 3 — Evaluation set & retrieval metrics
@@ -162,7 +162,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Milestone interview (3 questions)
 
 ### Day 6 — Buffer
-- [ ] Catch up; weekly recap in `NOTES.md`
+- [x] Catch up; weekly recap in `NOTES.md` (score threshold tested, `unverified_numbers` in `/ask`; Week 2 + Week 3 recaps)
 
 ---
 

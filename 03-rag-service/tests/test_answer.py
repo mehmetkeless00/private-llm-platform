@@ -34,4 +34,32 @@ def test_no_hits_means_no_llm_call():
     assert answer("Anything?", []) == {
         "answer": "I don't know based on the documents.",
         "sources": [],
+        "unverified_numbers": [],
     }
+
+
+@respx.mock
+def test_answer_flags_invented_numbers():
+    # The stamp-duty hallucination from the eval: topic in the sources, figures invented.
+    hits = [{"doc_id": "g", "page": 21, "score": 0.8,
+             "text": "Stamp Duty is paid on homes costing more than £125,000."}]  # fmt: skip
+    respx.post("http://ollama/api/chat").mock(
+        return_value=httpx.Response(
+            200, json={"message": {"content": "On £2 million the rate is 12%, £240,000 [1]."}}
+        )
+    )
+    out = answer(
+        "Stamp duty on a £2 million home?", hits, client=httpx.Client(base_url="http://ollama")
+    )
+    # "2" comes from the question, so only the model's own figures are flagged.
+    assert out["unverified_numbers"] == ["12", "240000"]
+
+
+@respx.mock
+def test_grounded_numbers_are_not_flagged():
+    respx.post("http://ollama/api/chat").mock(
+        return_value=httpx.Response(200, json={"message": {"content": "Within 7 days [1]."}})
+    )
+    hits = [{"doc_id": "g", "page": 1, "score": 0.8, "text": "Return it within 7 days."}]
+    out = answer("When?", hits, client=httpx.Client(base_url="http://ollama"))
+    assert out["unverified_numbers"] == []
