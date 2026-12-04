@@ -114,6 +114,20 @@ GPU memory used was ~12.9 GB for every variant: vLLM reserves 90% of the GPU up 
    95% interval of one score is about ±5.4 points, so the GPTQ gap is a warning sign, not
    proof. A larger eval (full 1,319 questions) would settle it.
 
+### Compared with the laptop (Week 1, Ollama)
+
+Similar size class (3B, 4-bit), very different serving stacks:
+
+| | Laptop: Ollama, llama3.2:3b Q4_K_M | Kaggle T4: vLLM, Qwen2.5-3B AWQ |
+|---|---|---|
+| 1 user: decode speed | ~24-26 tok/s | 70-75 tok/s (TPOT 13.4 ms) |
+| 4 users (laptop `NUM_PARALLEL=4`) / 8 users (T4): total | 25.8 tok/s | 323.6 tok/s |
+| Most concurrent streams measured | 8 (queueing above 4) | 64, 0 errors |
+
+Different models and prompt sizes, so this is an order-of-magnitude comparison: a free
+datacenter GPU with continuous batching gives ~3x the single-user speed and >10x the
+multi-user throughput of the 8 GB laptop.
+
 **Which variant would I deploy?** AWQ: same quality as FP16 within noise, 3.8× faster for a
 single user, 63% more KV cache, and never slower than FP16 at any load. GPTQ has the same
 speed but the lower GSM8K score makes it the riskier INT4 choice for this model.

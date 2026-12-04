@@ -102,25 +102,25 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Dry run the load/quality parts against Ollama's OpenAI-compatible endpoint locally
 - ✅ Whole pipeline runs locally end-to-end against Ollama
 
-### Day 3 — 🟣 GPU DAY: vLLM benchmarks
-- [ ] Start pod (vLLM image), set HF token, download the 3 checkpoints
-- [ ] Run FP16 → AWQ → GPTQ benchmarks + quality subset
-- [ ] Bonus if time: try `--enable-prefix-caching` / different `--max-num-seqs`
-- [ ] Copy results off, **terminate the pod**, log cost
+### Day 3 — 🟣 GPU DAY: vLLM benchmarks (done free on Kaggle T4, Qwen2.5-3B; see NOTES.md)
+- [x] Smoke test on Kaggle T4 (vLLM 0.34.0): all 3 variants start, 0 errors
+- [x] Run AWQ → GPTQ → FP16 benchmarks + GSM8K 200 (Kaggle "Save & Run All", 52 min, $0)
+- [ ] Optional later: 7B BF16/AWQ/GPTQ on a rented L40S; `--enable-prefix-caching` / `--max-num-seqs`
+- [x] Copy results off (`02-vllm-benchmark/results/`), log cost ($0)
 - ✅ `results/` contains raw JSON for all 3 variants
 
 ### Day 4 — Analysis & write-up  🏁 Milestone 2
-- [ ] Plots: throughput vs concurrency, TTFT/ITL p95 vs concurrency, memory, quality
-- [ ] `02-vllm-benchmark/README.md`: setup, tables, plots, conclusions & recommendations
+- [x] Plots: throughput vs concurrency, TTFT/ITL p95 vs concurrency, memory, quality
+- [x] `02-vllm-benchmark/README.md`: setup, tables, plots, conclusions & recommendations
       ("which variant would I deploy and why"), comparison with local Ollama numbers
 - ✅ Published benchmark report with plots
-- [ ] Milestone interview (3 questions)
+- [x] Milestone interview (3 questions)
 
 ### Day 5 — RAG foundations
 - [ ] Install Colima + Docker CLI (limit VM to ~3 GB RAM); run Qdrant container
-- [ ] Concepts: embeddings, cosine similarity, chunking, vector index (HNSW)
-- [ ] Pick a local embedding model (Ollama `nomic-embed-text` or a small sentence-transformers model)
-- [ ] Script: embed 20 sentences, store in Qdrant, run similarity queries
+- [x] Concepts: embeddings, cosine similarity, chunking, vector index (HNSW)
+- [x] Pick a local embedding model: `nomic-embed-text` (corpus is English; weak on Turkish)
+- [x] Script: embed 20 sentences, store in Qdrant, run similarity queries (Qdrant local mode, no Docker yet)
 - ✅ Query returns sensible nearest neighbours from Qdrant
 
 ### Day 6 — Buffer
