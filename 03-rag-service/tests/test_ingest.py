@@ -55,3 +55,27 @@ def test_search_can_filter_by_document(embedder, store):
 def test_empty_pdf_ingests_zero_chunks(embedder, store):
     result = ingest("scan", "scan.pdf", blank_pdf(3), embedder, store)
     assert (result.pages, result.empty_pages, result.chunks) == (3, 3, 0)
+
+
+HTML = b"""<html><head><title>T</title><script>var x = 1;</script></head><body>
+<header>Site menu</header>
+<main>
+  <h1>Guide</h1><p>Intro text.</p>
+  <h2>Deposits</h2><p>Deposits are protected.</p><ul><li>Within 30 days</li></ul>
+  <h2>Pets</h2><p>Ask your landlord.</p><nav>Related links</nav>
+</main>
+<footer>Cookies</footer></body></html>"""
+
+
+def test_html_main_content_split_at_h2():
+    pages = read_pages("guide.html", HTML)
+    assert pages == [
+        "Guide\nIntro text.",
+        "Deposits\nDeposits are protected.\nWithin 30 days",
+        "Pets\nAsk your landlord.",
+    ]
+
+
+def test_html_without_main_uses_body():
+    pages = read_pages("x.htm", b"<body><p>Hello</p><h2>Two</h2><p>World</p></body>")
+    assert pages == ["Hello", "Two\nWorld"]

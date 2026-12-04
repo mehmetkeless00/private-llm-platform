@@ -34,7 +34,7 @@ models/
 checkpoints/
 outputs/
 wandb/
-data/raw/
+**/data/raw/
 
 # Claude Code local settings
 .claude/settings.local.json
@@ -43,3 +43,6 @@ data/raw/
 .DS_Store
 .idea/
 .vscode/
+
+# Local Qdrant storage (03-rag-service)
+qdrant_data/

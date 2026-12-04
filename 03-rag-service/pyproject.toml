@@ -9,6 +9,7 @@ dependencies = [
     "httpx",
     "qdrant-client",
     "pypdf",
+    "python-multipart",  # FastAPI file uploads
 ]
 
 [project.optional-dependencies]
@@ -19,6 +20,8 @@ packages = ["app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Starlette's TestClient warns about a future httpx2 migration; not actionable for us yet.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff]
 line-length = 100

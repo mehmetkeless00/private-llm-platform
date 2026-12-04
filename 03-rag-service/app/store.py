@@ -70,7 +70,25 @@ class ChunkStore:
         ).points
         return [{"score": h.score, **h.payload} for h in hits]
 
+    def list_documents(self) -> dict[str, int]:
+        """doc_id -> number of chunks. Scrolls all payloads: fine for hundreds of documents;
+        a large corpus would keep a separate documents table instead."""
+        if not self.client.collection_exists(self.collection):
+            return {}
+        counts: dict[str, int] = {}
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                self.collection, limit=256, offset=offset, with_payload=["doc_id"]
+            )
+            for p in points:
+                counts[p.payload["doc_id"]] = counts.get(p.payload["doc_id"], 0) + 1
+            if offset is None:
+                return dict(sorted(counts.items()))
+
     def count(self, doc_id: str | None = None) -> int:
+        if not self.client.collection_exists(self.collection):
+            return 0
         return self.client.count(
             self.collection,
             count_filter=self._doc_filter(doc_id) if doc_id else None,

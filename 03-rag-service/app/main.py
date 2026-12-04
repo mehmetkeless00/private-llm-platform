@@ -1,0 +1,128 @@
+"""RAG service: upload documents, ask questions, get answers with cited sources.
+
+uvicorn app.main:app --port 8001
+"""
+
+import os
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+
+import httpx
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from qdrant_client import QdrantClient
+
+from app import answer as answer_mod
+from app.documents import UnsupportedDocument
+from app.embeddings import Embedder
+from app.ingest import ingest
+from app.store import ChunkStore
+
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB: the biggest corpus PDF is far below this
+DOC_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
+
+
+def default_qdrant() -> QdrantClient:
+    if url := os.environ.get("QDRANT_URL"):
+        return QdrantClient(url=url)  # Qdrant server (Docker / Kubernetes)
+    # Local mode on disk: survives restarts, no Docker; one process at a time.
+    return QdrantClient(path=os.environ.get("QDRANT_PATH", "qdrant_data"))
+
+
+def doc_id_from(filename: str) -> str:
+    """'The Renters' Rights Act.pdf' -> 'the_renters_rights_act'."""
+    stem = Path(filename).stem.lower()
+    return re.sub(r"[^a-z0-9]+", "_", stem).strip("_")[:80] or "document"
+
+
+def create_app(
+    embedder=None, store: ChunkStore | None = None, chat_client: httpx.Client | None = None
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.embedder = embedder or Embedder()
+        app.state.store = store or ChunkStore(default_qdrant())
+        app.state.chat = chat_client or httpx.Client(
+            base_url=answer_mod.OLLAMA_URL,
+            timeout=httpx.Timeout(180, connect=2),
+            transport=httpx.HTTPTransport(retries=2),
+        )
+        yield
+        app.state.chat.close()
+
+    app = FastAPI(title="RAG service", lifespan=lifespan)
+
+    @app.exception_handler(httpx.HTTPError)
+    async def backend_error(request: Request, exc: httpx.HTTPError) -> JSONResponse:
+        # Same mapping as 01-ollama-api: who is at fault decides the status code.
+        if isinstance(exc, httpx.TimeoutException):
+            status, msg = 504, "model backend timed out"
+        elif isinstance(exc, httpx.HTTPStatusError):
+            status, msg = 502, f"model backend returned {exc.response.status_code}"
+        else:
+            status, msg = 503, "model backend unavailable"
+        return JSONResponse(status_code=status, content={"detail": msg})
+
+    @app.get("/health")
+    def health(request: Request) -> dict:
+        return {"status": "ok", "chunks": request.app.state.store.count()}
+
+    # Plain `def` (not async): embedding and LLM calls use a blocking httpx client, and
+    # FastAPI runs sync endpoints in a thread pool, so they don't block the event loop.
+    @app.post("/documents", status_code=201)
+    def upload_document(
+        request: Request,
+        file: Annotated[UploadFile, File()],
+        doc_id: Annotated[str | None, Form()] = None,
+    ) -> dict:
+        data = file.file.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"file larger than {MAX_UPLOAD_BYTES // 2**20} MB")
+        doc_id = doc_id or doc_id_from(file.filename or "")
+        if not DOC_ID.match(doc_id):
+            raise HTTPException(422, "doc_id: lowercase letters, digits, _ and -, max 80")
+        try:
+            result = ingest(
+                doc_id,
+                file.filename or "",
+                data,
+                request.app.state.embedder,
+                request.app.state.store,
+            )
+        except UnsupportedDocument as e:
+            raise HTTPException(415, str(e)) from e
+        return result.__dict__
+
+    @app.get("/documents")
+    def list_documents(request: Request) -> list[dict]:
+        docs = request.app.state.store.list_documents()
+        return [{"doc_id": d, "chunks": n} for d, n in docs.items()]
+
+    @app.delete("/documents/{doc_id}", status_code=204)
+    def delete_document(request: Request, doc_id: str) -> None:
+        store: ChunkStore = request.app.state.store
+        if store.count(doc_id) == 0:
+            raise HTTPException(404, f"document not found: {doc_id}")
+        store.delete_document(doc_id)
+
+    class AskRequest(BaseModel):
+        question: str = Field(min_length=3, max_length=1000)
+        k: int = Field(4, ge=1, le=10)  # more chunks = more context but slower prefill
+        doc_id: str | None = None  # restrict the search to one document
+
+    @app.post("/ask")
+    def ask(request: Request, body: AskRequest) -> dict:
+        store: ChunkStore = request.app.state.store
+        if store.count() == 0:
+            raise HTTPException(409, "no documents uploaded yet")
+        vector = request.app.state.embedder.embed_one(body.question)
+        hits = store.search(vector, k=body.k, doc_id=body.doc_id)
+        return answer_mod.answer(body.question, hits, client=request.app.state.chat)
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,79 @@
+import httpx
+import pytest
+import respx
+from fastapi.testclient import TestClient
+
+from app.main import create_app, doc_id_from
+
+CHAT_URL = "http://ollama/api/chat"
+
+
+@pytest.fixture
+def client(embedder, store):
+    app = create_app(embedder, store, chat_client=httpx.Client(base_url="http://ollama"))
+    with TestClient(app) as c:
+        yield c
+
+
+def upload(client, name="rules.txt", body=b"Rent can rise once per year. Pets need consent."):
+    return client.post("/documents", files={"file": (name, body, "text/plain")})
+
+
+def test_doc_id_from_filename():
+    assert doc_id_from("The Renters' Rights Act 2026.PDF") == "the_renters_rights_act_2026"
+
+
+def test_upload_list_delete(client):
+    r = upload(client)
+    assert r.status_code == 201
+    assert r.json() == {"doc_id": "rules", "pages": 1, "empty_pages": 0, "chunks": 1}
+    assert client.get("/documents").json() == [{"doc_id": "rules", "chunks": 1}]
+    assert client.delete("/documents/rules").status_code == 204
+    assert client.get("/documents").json() == []
+    assert client.delete("/documents/rules").status_code == 404
+
+
+def test_upload_rejects_bad_type_and_bad_id(client):
+    assert upload(client, name="photo.jpg").status_code == 415
+    r = client.post(
+        "/documents", files={"file": ("a.txt", b"x", "text/plain")}, data={"doc_id": "../etc"}
+    )
+    assert r.status_code == 422
+
+
+def test_ask_before_upload_is_409(client):
+    assert client.post("/ask", json={"question": "How often?"}).status_code == 409
+
+
+@respx.mock
+def test_ask_returns_answer_and_sources(client):
+    upload(client)
+    route = respx.post(CHAT_URL).mock(
+        return_value=httpx.Response(200, json={"message": {"content": "Once per year [1]."}})
+    )
+    r = client.post("/ask", json={"question": "How often can rent rise?", "k": 2})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["answer"] == "Once per year [1]."
+    assert body["sources"][0]["doc_id"] == "rules" and body["sources"][0]["cited"] is True
+    assert "Rent can rise once per year." in route.calls.last.request.read().decode()
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "side_effect,status",
+    [
+        (httpx.ConnectError("refused"), 503),
+        (httpx.ReadTimeout("slow"), 504),
+        (httpx.Response(500), 502),
+    ],
+)
+def test_llm_errors_map_to_gateway_codes(client, side_effect, status):
+    upload(client)
+    respx.post(CHAT_URL).mock(side_effect=[side_effect])
+    assert client.post("/ask", json={"question": "How often?"}).status_code == status
+
+
+def test_question_validation(client):
+    assert client.post("/ask", json={"question": "a"}).status_code == 422
+    assert client.post("/ask", json={"question": "How often?", "k": 50}).status_code == 422
