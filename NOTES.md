@@ -267,3 +267,46 @@ Full table, plots and findings: `02-vllm-benchmark/README.md`. Kaggle commit run
 - Anomaly: FP16 c=1 slower per user than c=8 (51 vs 37 ms), steady over 30 requests. Open.
 
 **Decision:** deploy AWQ for this model.
+
+## 2026-12-04 — Week 3, Day 2 (early): cited answers
+`app/answer.py`: top-k chunks → numbered sources `[n] (doc, page)` → llama3.2:3b (Ollama,
+temperature 0, num_ctx 4096) → answer with `[n]` citations; invalid numbers are dropped.
+
+| Question | Prompt v1 (strict) | Prompt v2 (allows simple inference) |
+|---|---|---|
+| Can my landlord increase the rent twice a year? | ❌ "I don't know" (retrieval was right!) | ✅ No, only once per year [1] |
+| What is the stamp duty rate for first-time buyers? (not in doc) | ✅ I don't know | ✅ I don't know |
+| Pet / 2 months' notice / eviction without reason | – | ✅ ✅ ✅ all cited the right page |
+
+**Learned:**
+- Two separate failure points: retrieval (wrong chunk) and generation (right chunk, wrong
+  answer). Case 1 was a generation failure → evaluate them separately (hit@k + answer checks).
+- Prompt strictness is a trade-off: too loose → hallucination, too strict → **over-refusal**.
+  A 3B model refused when the answer needed one step of inference ("once per year" → "no").
+- The fix was a general rule ("simple inference from a stated limit/rule is allowed"), not
+  the test answer itself, to avoid overfitting the prompt to my test questions.
+- Out-of-document question: top scores ~0.49-0.51 vs ~0.75 for answerable ones; the model
+  refused correctly. A score threshold may help later, but needs the eval set to tune.
+
+## 2026-12-04 — Week 3, Day 3: eval set + retrieval baseline
+- Corpus download (`scripts/download_corpus.py`): 27 of 38 documents. CFPB/HUD block
+  scripts (403, need a browser), 3 FTC pages moved (404), Scottish link is a web page now.
+  Files stay git-ignored in `data/raw/`; `manifest.json` records size + sha256.
+- HTML support in `read_pages`: `<main>` only, nav/header/footer dropped, `<h2>` sections
+  act as "pages" so citations still point somewhere useful.
+- Eval set: 48 answerable questions (England 20, Australia 11, NZ 9, US 8) + 6 unanswerable,
+  every fact checked in the parsed text. Same fact in several docs → `also` alternatives.
+
+| Run | Chunk | hit@1 | hit@3 | hit@5 | hit@10 | MRR |
+|---|---|---|---|---|---|---|
+| baseline (nomic-embed-text, 1,290 chunks) | 200 / 40 | 0.604 | 0.812 | 0.896 | 0.958 | 0.726 |
+
+**Learned:**
+- hit@5 looks fine (90%) but hit@1 is only 60%: the right chunk is usually close, not first.
+- **Wrong jurisdiction** is the main failure: 7/48 top-1 results come from another
+  country/state (NSW → Victoria, NZ → Queensland ...). Embeddings weight the topic ("rent
+  increase notice") far more than the place name. With different rules (60 vs 90 days)
+  this gives confident wrong answers → Day 4: metadata filter / hybrid BM25 / reranker.
+- Long legal forms (NSW standard agreement) lose to short plain-language guides.
+- My first gold label for the radon question was too narrow (fact on 5 pages, marked 1):
+  the eval set itself needs review; a "miss" can be a labelling bug.

@@ -134,18 +134,20 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ## Week 3 — RAG service with evaluation (`03-rag-service/`)
 
 ### Day 1 — Ingestion
-- [ ] Parse PDF/text (pypdf or similar), chunking (size/overlap), metadata (doc, page, chunk id)
-- [ ] `POST /documents` upload endpoint → chunk → embed → upsert into Qdrant
+- [x] Parse PDF/text (pypdf or similar), chunking (size/overlap), metadata (doc, page, chunk id)
+- [x] `POST /documents` upload endpoint → chunk → embed → upsert into Qdrant
+- [x] Checked via `GET /documents` (no Qdrant dashboard yet: local mode, no Docker)
 - ✅ Upload a PDF and see its chunks in the Qdrant dashboard
 
 ### Day 2 — Retrieval + cited answers
-- [ ] `POST /ask`: retrieve top-k → prompt with numbered sources → answer with `[1]`-style citations
-- [ ] Response includes sources (doc name, page, snippet); "I don't know" when retrieval is weak
+- [x] `POST /ask`: retrieve top-k → prompt with numbered sources → answer with `[1]`-style citations
+- [x] Response includes sources (doc name, page, snippet); "I don't know" via the prompt
+- [ ] "I don't know" from a retrieval score threshold (tune it on the Day 3 eval set)
 - ✅ `/ask` returns an answer with correct, clickable sources
 
 ### Day 3 — Evaluation set & retrieval metrics
-- [ ] Hand-write 40-50 questions with gold answers and gold source chunks/pages
-- [ ] Eval script: hit@k, MRR for retrieval; save to `results/`
+- [x] Hand-write 40-50 questions with gold answers and gold source chunks/pages (48 + 6 unanswerable, 27 docs)
+- [x] Eval script: hit@k, MRR for retrieval; save to `results/` (baseline hit@5 0.90, MRR 0.73)
 - ✅ Baseline retrieval metrics table
 
 ### Day 4 — Improve & measure
