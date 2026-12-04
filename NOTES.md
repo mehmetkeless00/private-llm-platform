@@ -188,3 +188,82 @@ similarity of 3 sentences (2 about apartments for sale in Kadikoy / Asian side, 
 - Scores are only meaningful relative to each other (unrelated sentences still score ~0.4).
 - For Turkish documents the RAG service needs a multilingual embedding model
   (candidates: bge-m3, multilingual-e5). To test next with the same script (`EMBED_MODEL=...`).
+
+## 2026-12-04 — Week 2, Day 5 (part 2): Qdrant similarity search
+`03-rag-service/scripts/qdrant_demo.py`: 20 sentences (renting / buying / energy+safety /
+unrelated, 5 each) embedded with `nomic-embed-text` (768 dims, 1.2 s for all 20), stored in
+Qdrant (cosine distance), 4 questions that share few words with the answer:
+
+| Question | Top-1 (score) | Correct? | Top-3 all on topic? |
+|---|---|---|---|
+| How long does my landlord have to protect my deposit? | deposit protection certificate within 30 days (0.783) | ✅ | ✅ |
+| What happens on the day I move into the house I bought? | Completion ... you get the keys (0.592) | ✅ | ✅ |
+| Is a CO detector mandatory? | Carbon monoxide alarms are required ... (0.692) | ✅ | ✅ |
+| How do I make my flat cheaper to heat? | Better insulation lowers heating bills (0.624) | ✅ | ❌ (stamp duty, 0.534) |
+
+**Learned:**
+- Semantic search works without shared words: "CO detector" → "carbon monoxide alarms",
+  "move into the house I bought" → "completion ... keys".
+- Margins can be tiny: completion 0.592 vs stamp duty 0.576. Top-1 is right, but an
+  answer should use top-k (3-5) chunks, and the Week 3 eval needs hit@k, not just top-1.
+- No score threshold separates "relevant" from "not relevant" well (off-topic hit at 0.534,
+  correct hit at 0.592) → "I don't know" logic needs care (Week 3 Day 2).
+- The corpus (CORPUS.md) is all English, so `nomic-embed-text` fits it. A multilingual model
+  (bge-m3) only matters if users ask in Turkish; test that cross-lingual case later.
+
+**Decision (Qdrant):** qdrant-client **local mode** (in-process, `QdrantClient(":memory:")`)
+instead of a Docker Qdrant for now. Reason: Docker/Colima is not installed yet and the
+network is slow; local mode has the same API, so switching later is one env var
+(`QDRANT_URL`). Docker Qdrant comes with `docker-compose.yml` in Week 3 Day 5.
+
+**Code added:** `app/chunking.py` (word windows with overlap, never across pages, ids like
+`doc:p3:c0`), `app/embeddings.py` (Ollama `/api/embed`, batches of 32), 12 tests.
+
+## 2026-12-04 — Week 3, Day 1 (early): ingestion pipeline + first real document
+Code: `app/documents.py` (PDF via pypdf / txt / md → pages), `app/store.py` (Qdrant: stable
+UUID per chunk id, delete-then-upsert on re-upload, filter by doc), `app/ingest.py`
+(file → pages → chunks → vectors → Qdrant), `scripts/ingest_file.py` (CLI). 19 tests
+(fake hash embedder + in-memory Qdrant, no Ollama needed).
+
+First real document: CORPUS #4 "The Renters' Rights Act Information Sheet 2026" (4 pages →
+9 chunks, ingest 0.8 s, `nomic-embed-text`, chunks of 200 words / 40 overlap). Not committed
+(downloaded to a temp folder).
+
+| Question | Top-1 chunk | Score | Contains the answer? |
+|---|---|---|---|
+| Can my landlord evict me without a reason? | p3 "section 21 eviction ..." | 0.804 | ✅ |
+| How often can the rent be increased? | p2 "new rent increases after 1 May 2026 ..." | 0.769 | ✅ |
+| Can I keep a pet in my rented home? | p4 "Keeping a pet ... right to request" | 0.736 | ✅ |
+| How much notice do I need to give to end my tenancy? | p3 "... at least 2 months' notice" | 0.835 | ✅ |
+
+**Observations:**
+- 4/4 top-1 hits on a small document; easy case (9 chunks). The real test is all 38 docs,
+  where similar documents (landlord vs tenant guides) compete.
+- Word-window chunks ignore headings: the "2 months' notice" chunk starts mid-sentence in
+  the eviction section and only then reaches "If you want to end the tenancy". Candidate
+  improvement for Week 3 Day 4: heading/paragraph-aware chunking.
+- CORPUS.md said 4 pages and pypdf agrees (`file` reports a different count, not reliable).
+
+## 2026-12-04 — Week 2, Day 3-4: full benchmark results (Kaggle T4, Qwen2.5-3B)
+Full table, plots and findings: `02-vllm-benchmark/README.md`. Kaggle commit run, 52 min,
+0 errors, $0. Key numbers:
+
+| | AWQ | GPTQ | FP16 |
+|---|---|---|---|
+| c=1 tok/s | 69.8 | 70.6 | 18.5 |
+| c=64 tok/s | 534.8 | 533.7 | 489.6 |
+| KV cache tokens | 292,864 | 292,864 | 180,224 |
+| GSM8K (200) | 82.0% | 77.5% | 82.5% |
+
+**Learned:**
+- INT4 is 3.8x faster at 1 user (memory bound) but only 1.09x at 64 (compute bound +
+  dequantization cost). "Quantization makes it faster" depends on the load.
+- INT4 → 3.8 GiB freed → 63% more KV cache. My KV formula (36 KB/token for 3B) matched the
+  vLLM log within a few %.
+- `nvidia-smi` memory is useless with vLLM (always ~90%); read the KV cache line in the log.
+- Knee at ~32 concurrent: after that throughput +9%, per-user speed halves, ITL p95 ~0.7 s.
+- TPOT 110 ms = ~9 tok/s per user (answered "a" in the quiz: slow but readable).
+- n=200 → ±5.5 points per score; GPTQ −5 points is a warning, not proof.
+- Anomaly: FP16 c=1 slower per user than c=8 (51 vs 37 ms), steady over 30 requests. Open.
+
+**Decision:** deploy AWQ for this model.

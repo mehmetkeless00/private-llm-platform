@@ -61,6 +61,7 @@ def collect(results: Path) -> list[dict]:
                     "gsm8k_n": gsm8k.get("n"),
                     "kv_cache_tokens": server.get("kv_cache_tokens"),
                     "max_concurrency_4k": server.get("max_concurrency_4k"),
+                    "gpu_mem_mib_idle": env.get("gpu_memory_used_mib_idle"),
                     "gpu_mem_mib_after_bench": env.get(
                         "gpu_memory_used_mib_after_bench"
                     ),

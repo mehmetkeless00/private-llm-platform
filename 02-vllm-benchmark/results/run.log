@@ -1,0 +1,36 @@
+[18:02:30] === awq (Qwen/Qwen2.5-3B-Instruct-AWQ --dtype half) ===
+[18:02:32] vLLM starting (pid 93), waiting for /health (download + load can take minutes)
+[18:05:19] benchmark
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{"label": "awq", "model": "Qwen/Qwen2.5-3B-Instruct-AWQ", "concurrency": 1, "input_len": 512, "output_len": 256, "requests": 32, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 218.7, "ttft_p95_ms": 231.7, "ttft_p99_ms": 308.5, "tpot_p50_ms": 13.4, "tpot_p95_ms": 14.0, "itl_p95_ms": 14.1, "e2e_p50_s": 3.64, "e2e_p95_s": 3.81, "output_tok_s": 69.8, "requests_per_s": 0.273, "wall_s": 117.4}
+{"label": "awq", "model": "Qwen/Qwen2.5-3B-Instruct-AWQ", "concurrency": 8, "input_len": 512, "output_len": 256, "requests": 64, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 999.4, "ttft_p95_ms": 1633.3, "ttft_p99_ms": 1635.3, "tpot_p50_ms": 19.3, "tpot_p95_ms": 23.8, "itl_p95_ms": 19.3, "e2e_p50_s": 6.33, "e2e_p95_s": 6.37, "output_tok_s": 323.6, "requests_per_s": 1.264, "wall_s": 50.6}
+{"label": "awq", "model": "Qwen/Qwen2.5-3B-Instruct-AWQ", "concurrency": 32, "input_len": 512, "output_len": 256, "requests": 256, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 2200.4, "ttft_p95_ms": 4049.5, "ttft_p99_ms": 6347.8, "tpot_p50_ms": 56.3, "tpot_p95_ms": 61.7, "itl_p95_ms": 44.4, "e2e_p50_s": 16.64, "e2e_p95_s": 18.04, "output_tok_s": 492.6, "requests_per_s": 1.924, "wall_s": 133.0}
+{"label": "awq", "model": "Qwen/Qwen2.5-3B-Instruct-AWQ", "concurrency": 64, "input_len": 512, "output_len": 256, "requests": 512, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 2480.7, "ttft_p95_ms": 8212.2, "ttft_p99_ms": 12341.3, "tpot_p50_ms": 109.7, "tpot_p95_ms": 115.4, "itl_p95_ms": 686.5, "e2e_p50_s": 30.58, "e2e_p95_s": 36.05, "output_tok_s": 534.8, "requests_per_s": 2.089, "wall_s": 245.1}
+[18:14:31] GSM8K
+{"label": "awq", "model": "Qwen/Qwen2.5-3B-Instruct-AWQ", "n": 200, "correct": 164, "accuracy": 0.82, "truncated": 6, "errors": 0, "wall_s": 78.0}
+[18:15:49] stopping vLLM (pid 93)
+[18:15:50] === gptq (Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4 --dtype half) ===
+[18:15:53] vLLM starting (pid 413), waiting for /health (download + load can take minutes)
+[18:18:08] benchmark
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{"label": "gptq", "model": "Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4", "concurrency": 1, "input_len": 512, "output_len": 256, "requests": 32, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 220.1, "ttft_p95_ms": 234.2, "ttft_p99_ms": 319.6, "tpot_p50_ms": 13.2, "tpot_p95_ms": 14.0, "itl_p95_ms": 14.1, "e2e_p50_s": 3.59, "e2e_p95_s": 3.81, "output_tok_s": 70.6, "requests_per_s": 0.276, "wall_s": 116.0}
+{"label": "gptq", "model": "Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4", "concurrency": 8, "input_len": 512, "output_len": 256, "requests": 64, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 1036.2, "ttft_p95_ms": 1668.0, "ttft_p99_ms": 1677.1, "tpot_p50_ms": 19.0, "tpot_p95_ms": 23.7, "itl_p95_ms": 19.2, "e2e_p50_s": 6.29, "e2e_p95_s": 6.33, "output_tok_s": 325.8, "requests_per_s": 1.273, "wall_s": 50.3}
+{"label": "gptq", "model": "Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4", "concurrency": 32, "input_len": 512, "output_len": 256, "requests": 256, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 2217.4, "ttft_p95_ms": 4129.6, "ttft_p99_ms": 6427.6, "tpot_p50_ms": 56.7, "tpot_p95_ms": 61.9, "itl_p95_ms": 44.3, "e2e_p50_s": 16.7, "e2e_p95_s": 18.07, "output_tok_s": 491.0, "requests_per_s": 1.918, "wall_s": 133.5}
+{"label": "gptq", "model": "Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4", "concurrency": 64, "input_len": 512, "output_len": 256, "requests": 512, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 2504.4, "ttft_p95_ms": 8243.6, "ttft_p99_ms": 12386.9, "tpot_p50_ms": 109.9, "tpot_p95_ms": 115.9, "itl_p95_ms": 690.1, "e2e_p50_s": 30.62, "e2e_p95_s": 35.99, "output_tok_s": 533.7, "requests_per_s": 2.085, "wall_s": 245.6}
+[18:27:19] GSM8K
+{"label": "gptq", "model": "Qwen/Qwen2.5-3B-Instruct-GPTQ-Int4", "n": 200, "correct": 155, "accuracy": 0.775, "truncated": 5, "errors": 0, "wall_s": 79.5}
+[18:28:38] stopping vLLM (pid 413)
+[18:28:39] === fp16 (Qwen/Qwen2.5-3B-Instruct --dtype half) ===
+[18:28:42] vLLM starting (pid 693), waiting for /health (download + load can take minutes)
+[18:31:10] benchmark
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{"label": "fp16", "model": "Qwen/Qwen2.5-3B-Instruct", "concurrency": 1, "input_len": 512, "output_len": 256, "requests": 32, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 230.6, "ttft_p95_ms": 293.6, "ttft_p99_ms": 297.6, "tpot_p50_ms": 51.4, "tpot_p95_ms": 65.2, "itl_p95_ms": 93.4, "e2e_p50_s": 13.33, "e2e_p95_s": 16.93, "output_tok_s": 18.5, "requests_per_s": 0.072, "wall_s": 441.7}
+{"label": "fp16", "model": "Qwen/Qwen2.5-3B-Instruct", "concurrency": 8, "input_len": 512, "output_len": 256, "requests": 64, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 1012.1, "ttft_p95_ms": 1706.1, "ttft_p99_ms": 1715.4, "tpot_p50_ms": 37.5, "tpot_p95_ms": 42.0, "itl_p95_ms": 37.8, "e2e_p50_s": 10.99, "e2e_p95_s": 11.09, "output_tok_s": 186.0, "requests_per_s": 0.727, "wall_s": 88.1}
+{"label": "fp16", "model": "Qwen/Qwen2.5-3B-Instruct", "concurrency": 32, "input_len": 512, "output_len": 256, "requests": 256, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 2180.4, "ttft_p95_ms": 3893.4, "ttft_p99_ms": 6072.2, "tpot_p50_ms": 76.7, "tpot_p95_ms": 82.6, "itl_p95_ms": 65.7, "e2e_p50_s": 21.76, "e2e_p95_s": 23.1, "output_tok_s": 376.3, "requests_per_s": 1.47, "wall_s": 174.1}
+{"label": "fp16", "model": "Qwen/Qwen2.5-3B-Instruct", "concurrency": 64, "input_len": 512, "output_len": 256, "requests": 512, "errors": 0, "mean_output_tokens": 256.0, "ttft_p50_ms": 2196.6, "ttft_p95_ms": 7685.4, "ttft_p99_ms": 11343.2, "tpot_p50_ms": 121.9, "tpot_p95_ms": 126.2, "itl_p95_ms": 716.9, "e2e_p50_s": 33.37, "e2e_p95_s": 38.25, "output_tok_s": 489.6, "requests_per_s": 1.913, "wall_s": 267.7}
+[18:47:27] GSM8K
+{"label": "fp16", "model": "Qwen/Qwen2.5-3B-Instruct", "n": 200, "correct": 165, "accuracy": 0.825, "truncated": 9, "errors": 0, "wall_s": 147.7}
+[18:49:55] stopping vLLM (pid 693)
+[18:49:56] collecting results
+12 rows -> results/summary.csv
+[18:49:56] done. Copy 'results/' to the laptop, then TERMINATE THE POD.
