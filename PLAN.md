@@ -176,10 +176,10 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Dataset chosen, `DATASET.md` documents source, license, size, task definition
 
 ### Day 2 — Dataset preparation + baseline
-- [ ] Clean, dedupe, build chat-format examples (system/user/assistant JSON), token-length stats
-- [ ] Split train / val / test (held-out test ~200 examples, never trained on)
-- [ ] Eval script against any OpenAI-compatible endpoint: JSON validity, field-level accuracy/F1
-- [ ] Baseline: base model via Ollama on the test set (zero-shot)
+- [x] Clean, dedupe, build chat-format examples (system/user/assistant JSON), token-length stats (99,492 → 89,572 near-duplicate groups; silver labels with 9 rules from manual review; p95 540 tokens, answer = 11% of tokens)
+- [x] Split train / val / test (held-out test ~200 examples, never trained on) (3,000 / 300 / 200, one row per near-duplicate group, seed 42)
+- [x] Eval script against any OpenAI-compatible endpoint: JSON validity, field-level accuracy/F1 (`scripts/eval_extraction.py`, + hallucination rate; `scripts/analyze_errors.py`)
+- [x] Baseline: base model via Ollama on the test set (zero-shot) (F1 0.67, recall 0.89, **hallucination rate 46%**; pets F1 0.14; JSON mode fixes format, not hallucination)
 - ✅ `data/*.jsonl` + baseline metrics in `results/baseline.json`
 
 ### Day 3 — Training pipeline dry run (local, CPU/MPS)

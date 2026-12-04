@@ -1,0 +1,113 @@
+{
+  "seed": 42,
+  "funnel": {
+    "raw rows": 99492,
+    "monthly USD apartments": 99424,
+    "after exact-duplicate removal": 99062,
+    "near-duplicate groups": 89572
+  },
+  "sizes": {
+    "test": 200,
+    "val": 300,
+    "train": 3000
+  },
+  "field_coverage": {
+    "test": {
+      "bedrooms": 0.53,
+      "bathrooms": 0.235,
+      "square_feet": 0.46,
+      "price_usd_month": 0.305,
+      "pets_allowed": 0.105,
+      "city": 0.72,
+      "state": 0.365
+    },
+    "val": {
+      "bedrooms": 0.587,
+      "bathrooms": 0.237,
+      "square_feet": 0.357,
+      "price_usd_month": 0.273,
+      "pets_allowed": 0.107,
+      "city": 0.703,
+      "state": 0.437
+    },
+    "train": {
+      "bedrooms": 0.548,
+      "bathrooms": 0.262,
+      "square_feet": 0.392,
+      "price_usd_month": 0.264,
+      "pets_allowed": 0.092,
+      "city": 0.714,
+      "state": 0.398
+    }
+  },
+  "all_null_share": {
+    "test": 0.045,
+    "val": 0.033,
+    "train": 0.036
+  },
+  "pets_values": {
+    "null": 2725,
+    "cats_and_dogs": 212,
+    "cats": 22,
+    "no": 41
+  },
+  "tokens": {
+    "test": {
+      "prompt": {
+        "p50": 417,
+        "p95": 487,
+        "max": 520
+      },
+      "answer": {
+        "p50": 49,
+        "p95": 53,
+        "max": 56
+      },
+      "total": {
+        "p50": 466,
+        "p95": 538,
+        "max": 565
+      },
+      "tokens": 90171,
+      "answer_share": 0.109
+    },
+    "val": {
+      "prompt": {
+        "p50": 420,
+        "p95": 487,
+        "max": 526
+      },
+      "answer": {
+        "p50": 49,
+        "p95": 53,
+        "max": 56
+      },
+      "total": {
+        "p50": 468,
+        "p95": 537,
+        "max": 576
+      },
+      "tokens": 135532,
+      "answer_share": 0.109
+    },
+    "train": {
+      "prompt": {
+        "p50": 417,
+        "p95": 491,
+        "max": 555
+      },
+      "answer": {
+        "p50": 49,
+        "p95": 53,
+        "max": 57
+      },
+      "total": {
+        "p50": 465,
+        "p95": 540,
+        "max": 608
+      },
+      "tokens": 1345652,
+      "answer_share": 0.11
+    }
+  }
+}

@@ -80,16 +80,44 @@ Other findings:
   text, different unit number/size/price). Largest group: 47 rows.
 - 61 non-apartment rows (commercial, short term) and 4 non-monthly prices.
 
-## Plan for Day 2
+## Prepared data (Day 2, `scripts/prepare_data.py`, seed 42)
 
-1. Clean: drop exact duplicates, non-`housing/rent/apartment` rows, non-monthly prices.
-2. Build labels with the rule above; check ~50 by hand and fix the rules where they fail.
-3. **Group split:** rows whose bodies are equal after removing digits stay on the same side
-   of the split, so the test set has no near-copies of training listings (leakage).
-4. Sizes: **train 3,000 / val 300 / test 200** (test never trained on). 3,000 examples
-   × ~350 tokens × 2 epochs ≈ 2 M training tokens: tens of minutes for QLoRA on a T4.
-5. Token-length stats with the Llama 3.2 tokenizer; chat-format JSONL
-   (system / user / assistant).
+| Step | Rows |
+|---|---|
+| raw CSV | 99,492 |
+| monthly-USD apartment rows | 99,424 |
+| after exact-duplicate removal | 99,062 |
+| near-duplicate groups (body with digits removed) | 89,572 |
+| **sampled: one row per group** | **train 3,000 / val 300 / test 200** |
+
+Because every group gives at most one row, no test listing has a near-copy in train.
+Files: `data/{train,val,test}.jsonl` (committed: CC BY 4.0 allows redistribution with the
+attribution above), one line = `{"id", "label", "messages": [system, user, assistant]}`.
+Stats: `results/data_stats.json`.
+
+**Label rules, refined by reading examples** (`extraction/labels.py`, `tests/test_labels.py`):
+
+| Rule | Why (case found in manual review) |
+|---|---|
+| Ignore everything after "More units available:" | Bedrooms and sq ft came from *other* units (sq ft label dropped for 6% of all listings) |
+| Room count: title first; else the body must give exactly one count | "Our one, 2 and 3 beds homes" + column 3 was labelled 3: about 1 in 4 bedroom labels (74% → 55% of listings) were this ambiguous |
+| Lists and ranges count as several values | "one - three beds", "1 or 2 beds" |
+| Price needs a `$` and must not be followed by more digits | "$13,900" is not 1390; "Price from: 1,469" is the building's starting price |
+| Square feet needs a size word next to the number | "unit number: 874" is not 874 sq ft |
+| Pets: the text must name the same animals as the column | "Pet OK!" or "dog park" do not say cats *and* dogs |
+| State: code in address form (", WA" / "WA 98122") or full name, case-sensitive | "Pet OK!" is not Oklahoma |
+| Template text is un-glued for model and labels | "..., NYMonthly rental rates range from $1600We have ..." |
+| City matches with `-` or space | column "Winston Salem", text "Winston-Salem" |
+
+**Share of examples with a non-null label (train):** city 71%, bedrooms 55%, state 40%,
+sq ft 39%, price 26%, bathrooms 26%, pets 9%; 3.6% of listings have no field at all.
+Pets values in train: 212 cats_and_dogs, 41 no, 22 cats, 0 dogs (rare classes are a known
+weak spot).
+
+**Tokens (Llama 3.2 tokenizer, chat template):** prompt p50 417 / p95 491, answer ~49,
+total max 608 → `max_seq_length` 1024 is plenty. Train set: 1.35 M tokens per epoch, of
+which only **11% are answer tokens**: without loss masking 89% of the training signal
+would go into re-predicting the prompt.
 
 ## Limitations
 

@@ -486,3 +486,36 @@ another unit number = same group), train 3,000 / val 300 / test 200.
 - Listings contain distractors ("More units available: ... $3,270/mo"): a good test that
   the model reads this unit's facts rather than copying the first number.
 - 10% of listings are near-copies of another (same building): random splits would leak.
+
+## 2026-12-04 — Week 4, Day 2: dataset preparation + zero-shot baseline
+**Data** (`04-fine-tuning/scripts/prepare_data.py`, seed 42): 99,492 rows → 99,424 monthly-USD
+apartments → 99,062 after exact dedupe → 89,572 near-duplicate groups → one row per group →
+train 3,000 / val 300 / test 200 (`data/*.jsonl`, chat format system/user/assistant).
+Tokens: total p95 540, max 608 → `max_seq_length` 1024; answer = 11% of tokens.
+
+**Labels needed 9 rules found by reading examples** (`DATASET.md`, `tests/test_labels.py`):
+ignore "More units available", ambiguous room counts ("1, 2 and 3 beds") → null, `$` before
+a price, size word next to sq ft, pets text must match the column, case-sensitive state
+codes ("Pet OK!" is not Oklahoma), un-glue template text. The bedrooms coverage dropped from
+74% to 55% once ambiguous building-level counts were removed.
+
+**Baseline** (`llama3.2:3b` via Ollama, zero-shot, 200 test listings, ~3.1 s each):
+
+| | JSON ok | F1 | precision | recall | hallucination | pets F1 | state F1 |
+|---|---|---|---|---|---|---|---|
+| prompt only | 98.5% | 0.67 | 0.54 | 0.89 | 46% | 0.14 | 0.65 |
+| + JSON mode | 100% | 0.67 | 0.54 | 0.90 | 47% | 0.15 | 0.65 |
+
+**Learned:**
+- The base model finds stated facts (recall 0.89) but also fills what is not stated: pets
+  `cats_and_dogs` on listings with no pet word (66 cases), state inferred from city (66).
+  The prompt forbids both; a 3B model does not follow it. That is the fine-tuning target.
+- Constrained decoding (`response_format`) fixes format, not content.
+- Measure hallucination separately: accuracy over all fields hides it because half the
+  labels are null, and F1 alone does not say *why* precision is low.
+- Silver labels have their own errors; reading failure examples (`analyze_errors.py`)
+  separates model mistakes from label strictness.
+- Running an eval in the background (`caffeinate`) and preparing docs meanwhile saves time.
+
+**Next:** Day 3: training script + local dry run with a tiny model; base + RAG (few-shot
+from similar training listings) evaluated locally.
