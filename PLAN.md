@@ -159,7 +159,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Tests, `docker-compose.yml` (rag-service + Qdrant), `.env.example` (64 tests; health checks, 503 when Qdrant is down, smoke test script)
 - [x] `03-rag-service/README.md` with architecture sketch and eval results
 - ✅ `docker compose up` → upload → ask works from a clean checkout (verified on Colima: smoke test PASS, data survives restart)
-- [ ] Milestone interview (3 questions)
+- [x] Milestone interview (3 questions)
 
 ### Day 6 — Buffer
 - [ ] Catch up; weekly recap in `NOTES.md`
