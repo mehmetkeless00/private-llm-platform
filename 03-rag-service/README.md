@@ -6,7 +6,35 @@ answers with citations, and retrieval/answer evaluation.
 Status: working API (upload, list, delete, ask with cited answers). Measured on a
 48-question eval set over 27 documents: hybrid search + a jurisdiction filter raised
 retrieval hit@5 from 0.90 to 1.00 and manually checked answer accuracy from 87.5% to 93.8%
-(below). Next: Docker Compose + hardening (Week 3 Day 5).
+(below). Runs with one command: `docker compose up` (API + Qdrant; Ollama stays on the host).
+
+## Architecture
+
+```
+                 ┌──────────────────── docker compose ────────────────────┐
+                 │                                                        │
+ POST /documents │  rag (FastAPI :8001)                  qdrant (:6333)   │
+ file + region ──┼─► parse ─► chunk ─► embed ───upsert───► vectors +      │
+                 │   pdf/html  200/40 words   │            payload        │
+                 │                            │            (doc, page,    │
+ POST /ask       │                            │             region)       │
+ question ───────┼─► region from question     │               │           │
+                 │   dense search ◄───────────┼───────────────┘           │
+                 │   + BM25 (in memory) ─► RRF ─► [rerank] ─► top k       │
+                 │   numbered sources ─► prompt ─► answer with [n]        │
+                 │                            │                           │
+                 └────────────────────────────┼───────────────────────────┘
+                                              │ host.docker.internal:11434
+                                   Ollama on the Mac (Metal GPU)
+                                   nomic-embed-text · llama3.2:3b
+```
+
+- **Models stay outside the containers.** Docker on macOS has no GPU access, so the
+  container calls Ollama on the host. On Kubernetes/GPU this becomes a vLLM service URL.
+- **Qdrant is the only state.** The BM25 index is rebuilt in memory from Qdrant payloads
+  on the first question after a start or an upload.
+- **Region filter:** documents carry an optional `region` (`uk`, `au-nsw`, ...); place names
+  in the question limit the search to those regions plus documents without a region.
 
 ## API
 
@@ -16,10 +44,10 @@ retrieval hit@5 from 0.90 to 1.00 and manually checked answer accuracy from 87.5
 | `GET` | `/documents` | `[{doc_id, chunks}]` |
 | `DELETE` | `/documents/{doc_id}` | 204, or 404 if unknown |
 | `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}]}`; 409 if no documents |
-| `GET` | `/health` | `{status, chunks}` |
+| `GET` | `/health` | `{status, chunks}`; 503 if Qdrant does not answer (used by the Docker health check) |
 
 LLM/embedding backend errors map like in `01-ollama-api`: 503 unreachable, 504 timeout,
-502 bad response.
+502 bad response. Qdrant errors give 503 `vector store unavailable` instead of a 500.
 
 Retrieval is set with `RETRIEVAL` (default `hybrid+region`): `dense` | `bm25` | `hybrid`,
 plus `+region` (search only the documents of the place named in the question; documents
@@ -53,6 +81,10 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `app/regions.py` | Place names in a question → allowed regions (rules, no model) |
 | `app/rerank.py` | Cross-encoder reranker (`ms-marco-MiniLM-L-6-v2` via fastembed, CPU) |
 | `app/embeddings.py` | Texts → vectors via Ollama `/api/embed` (default `nomic-embed-text`), batched |
+| `Dockerfile` | `python:3.12-slim`, dependencies read from `pyproject.toml` (own cached layer), non-root user, `EXTRAS=rerank` build arg |
+| `docker-compose.yml` | `rag` + `qdrant` (pinned v1.20.3, named volume, health checks, memory limits, localhost-only ports) |
+| `.env.example` | Optional settings for compose: models, `RETRIEVAL`, port, Ollama URL |
+| `scripts/smoke_test.py` | End-to-end check of a running service: upload 2 tiny docs → ask → check answer, citation, region filter → delete |
 | `scripts/embed_demo.py` | Cosine similarity of a few sentences, English vs Turkish |
 | `scripts/qdrant_demo.py` | 20 sentences → Qdrant → nearest neighbours for 4 questions |
 | `scripts/ingest_file.py` | Ingest local PDFs, print top-k chunks for questions (`-q`), `--answer` for a cited answer |
@@ -72,11 +104,64 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ollama pull nomic-embed-text
 python scripts/qdrant_demo.py      # Qdrant in-process, no Docker needed
-pytest && ruff check .            # 59 tests, no Ollama needed (fake embedder, mocked LLM)
+pytest && ruff check .            # 64 tests, no Ollama needed (fake embedder, mocked LLM)
 ```
 
 `QDRANT_URL=http://localhost:6333` uses a Qdrant server instead of the in-process store.
 `EMBED_MODEL=bge-m3` switches the embedding model (multilingual, 1024 dims).
+
+## Run with Docker Compose
+
+Needs Docker (here: Colima, `colima start --cpu 2 --memory 2`) and Ollama on the host with
+both models pulled. From a clean checkout:
+
+```bash
+cd 03-rag-service
+ollama pull llama3.2:3b && ollama pull nomic-embed-text
+cp .env.example .env                     # optional: every value has a default
+docker compose up -d --build             # first build ~2 min, then seconds
+docker compose ps                        # both services "healthy"
+python scripts/smoke_test.py             # upload -> ask -> check -> clean up, prints PASS
+curl -F file=@guide.pdf -F region=uk localhost:8001/documents
+docker compose down                      # keeps the Qdrant volume; add -v to delete it
+```
+
+Qdrant's dashboard is at http://localhost:6333/dashboard. Both ports bind to `127.0.0.1`
+only: there is no authentication yet (that comes with the gateway in `05-platform`).
+`EXTRAS=rerank` in `.env` + `RETRIEVAL=hybrid+region+rerank` builds the image with the
+reranker; its model download is kept in the `model_cache` volume.
+
+Measured on the 8 GB MacBook (Colima VM 2 CPU / 2 GB): image size, memory and timings are
+in [Docker results](#docker-results-day-5).
+
+### Docker results (Day 5)
+
+Checked from a copy holding only the files git would commit (no `data/raw`, no caches),
+on the 8 GB MacBook with Colima (VZ VM, 2 CPU, 2 GB):
+
+| Check | Result |
+|---|---|
+| `docker compose up -d --build`, first build | ~1.5 min (pip download); code-only rebuilds reuse the dependency layer |
+| Image size | `rag` 363 MB (545 MB with `EXTRAS=rerank`), `qdrant` 295 MB |
+| Memory at rest | `rag` 85 MB, `qdrant` 87 MB (rerank: `rag` 529 MB of the 768 MB limit) |
+| `scripts/smoke_test.py` | PASS: answer "60 days" citing only the NSW doc, Victoria doc filtered out |
+| Real PDFs (NSW 20 pages, Victoria 42 pages) | 69 + 63 chunks; NSW rent-increase question → "not less than 60 days", cites NSW p7 |
+| `docker compose down` + `up` | 132 chunks still there (named volume) |
+| `docker compose stop qdrant` | `/health` and `/ask` → 503 `vector store unavailable`; back to 200 two seconds after Qdrant starts again, no rag restart |
+| Container → host Ollama | works via `host.docker.internal` (Colima maps it to the Mac) |
+
+Lessons from getting there:
+
+- Colima's Docker uses the classic builder (no BuildKit), which does not support
+  heredocs in a `Dockerfile`. The first image built "successfully" with no dependencies
+  and failed at start with `uvicorn: executable file not found`. Fix: a one-line
+  `python -c`. Test images by starting them, not by building them.
+- With `RETRIEVAL=...+rerank` the first start downloads the reranker (~90 MB) from Hugging
+  Face before the app listens: ~3 min here, health check `unhealthy` meanwhile. The
+  `model_cache` volume keeps it, so later starts take ~3 s. In Kubernetes this belongs in
+  the image or an init container, not in the startup path.
+- A leftover Docker Desktop setting (`"credsStore": "desktop"` in `~/.docker/config.json`)
+  breaks image pulls once Docker Desktop is gone; removing that line fixed it.
 
 ## Retrieval evaluation
 

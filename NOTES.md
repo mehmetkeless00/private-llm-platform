@@ -346,3 +346,31 @@ reranker (`app/rerank.py`, MiniLM via fastembed/ONNX, no PyTorch). Upload takes 
   the rescore script had another (one chunk per page). Metrics need tests and spot checks.
 - RAM: the laptop froze when a 2nd VS Code + Claude window ran next to Ollama (swap 11.7 of
   12 GB). One heavy thing at a time on 8 GB.
+
+## 2026-12-04 — Week 3, Day 5: Docker Compose + hardening
+Installed Colima + Docker CLI + Compose with Homebrew (`colima start --cpu 2 --memory 2
+--vm-type vz`; `colima stop` when done to give the RAM back to Ollama). New in
+`03-rag-service/`: `Dockerfile`, `docker-compose.yml` (rag + Qdrant v1.20.3), `.env.example`,
+`scripts/smoke_test.py`; Qdrant errors → 503; README architecture sketch. 64 tests.
+
+| Check (clean copy, Colima 2 CPU / 2 GB) | Result |
+|---|---|
+| image size | rag 363 MB (545 MB with reranker), qdrant 295 MB |
+| memory at rest | rag 85 MB, qdrant 87 MB (rag 529 MB with reranker) |
+| smoke test (upload → ask → check → delete) | PASS, 60 days, NSW cited, VIC filtered out |
+| `down` + `up` | 132 chunks still there (named volume) |
+| Qdrant stopped | 503 `vector store unavailable`; healthy again 2 s after restart |
+
+**Learned:**
+- Container → host model: `host.docker.internal:11434`. No GPU in Docker on macOS, so
+  models stay on the host; in Kubernetes the same env var points to a vLLM Service.
+- Dependencies in their own layer (copy `pyproject.toml` first, code later) → code-only
+  rebuilds take seconds. Non-root user; exec-form `CMD` so uvicorn gets SIGTERM.
+- `depends_on: condition: service_healthy` + health checks = start order that waits for
+  readiness, not just for the container process. `/health` touches Qdrant, so a broken
+  dependency shows up as unhealthy (this becomes a readiness probe in Kubernetes).
+- Colima's builder is the classic one (no BuildKit): a heredoc in `RUN` built "fine" but
+  installed nothing; the error appeared only at start. Build success ≠ working image.
+- Downloading a model at startup (reranker, ~3 min) blocks readiness. Cache it in a volume
+  or, better, bake it into the image / an init container.
+- Ports bound to `127.0.0.1` only: Qdrant and the API have no auth yet.

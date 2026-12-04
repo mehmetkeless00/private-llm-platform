@@ -2,8 +2,9 @@ import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
+from qdrant_client.http.exceptions import ResponseHandlingException
 
-from app.main import create_app, doc_id_from
+from app.main import config_from_env, create_app, doc_id_from
 from app.retrieval import RetrievalConfig
 
 CHAT_URL = "http://ollama/api/chat"
@@ -113,3 +114,36 @@ def test_upload_rejects_bad_region(client):
         "/documents", files={"file": ("a.txt", b"x", "text/plain")}, data={"region": "Mars!"}
     )
     assert r.status_code == 422
+
+
+def test_store_down_is_503(client, store, monkeypatch):
+    # Qdrant server unreachable: qdrant-client wraps the connection error like this.
+    def down(*args, **kwargs):
+        raise ResponseHandlingException(httpx.ConnectError("refused"))
+
+    monkeypatch.setattr(store, "count", down)
+    assert client.get("/health").status_code == 503
+    r = client.post("/ask", json={"question": "How often?"})
+    assert r.status_code == 503 and r.json() == {"detail": "vector store unavailable"}
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (None, RetrievalConfig("hybrid", region_filter=True)),  # default
+        ("dense", RetrievalConfig("dense")),
+        ("bm25+rerank", RetrievalConfig("bm25", rerank=True)),
+    ],
+)
+def test_config_from_env(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("RETRIEVAL", raising=False)
+    else:
+        monkeypatch.setenv("RETRIEVAL", value)
+    assert config_from_env() == expected
+
+
+def test_config_from_env_rejects_unknown_mode(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL", "magic+region")
+    with pytest.raises(ValueError):
+        config_from_env()  # fail at startup, not on the first question

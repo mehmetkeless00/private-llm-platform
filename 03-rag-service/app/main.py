@@ -14,6 +14,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import ApiException
 
 from app import answer as answer_mod
 from app.documents import UnsupportedDocument
@@ -89,8 +90,15 @@ def create_app(
             status, msg = 503, "model backend unavailable"
         return JSONResponse(status_code=status, content={"detail": msg})
 
+    @app.exception_handler(ApiException)
+    async def store_error(request: Request, exc: ApiException) -> JSONResponse:
+        # Qdrant server down or failing: a dependency problem (503), not a bug (500).
+        return JSONResponse(status_code=503, content={"detail": "vector store unavailable"})
+
     @app.get("/health")
     def health(request: Request) -> dict:
+        # Readiness: answers only if Qdrant answers (the store error handler gives 503),
+        # so Docker/Kubernetes health checks see a broken dependency.
         return {"status": "ok", "chunks": request.app.state.store.count()}
 
     # Plain `def` (not async): embedding and LLM calls use a blocking httpx client, and
