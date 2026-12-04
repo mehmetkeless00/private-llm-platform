@@ -8,7 +8,10 @@ from qdrant_client.models import (
     FieldCondition,
     Filter,
     FilterSelector,
+    IsEmptyCondition,
+    MatchAny,
     MatchValue,
+    PayloadField,
     PointStruct,
     VectorParams,
 )
@@ -43,7 +46,9 @@ class ChunkStore:
             points_selector=FilterSelector(filter=self._doc_filter(doc_id)),
         )
 
-    def upsert(self, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+    def upsert(
+        self, chunks: list[Chunk], vectors: list[list[float]], region: str | None = None
+    ) -> None:
         self.client.upsert(
             self.collection,
             points=[
@@ -55,20 +60,39 @@ class ChunkStore:
                         "doc_id": c.doc_id,
                         "page": c.page,
                         "text": c.text,
+                        "region": region,  # e.g. "uk", "au-nsw"; None = applies anywhere
                     },
                 )
                 for c, v in zip(chunks, vectors, strict=True)
             ],
         )
 
-    def search(self, vector: list[float], k: int = 5, doc_id: str | None = None) -> list[dict]:
+    def search(
+        self,
+        vector: list[float],
+        k: int = 5,
+        doc_id: str | None = None,
+        regions: list[str] | None = None,
+    ) -> list[dict]:
         hits = self.client.query_points(
             self.collection,
             query=vector,
             limit=k,
-            query_filter=self._doc_filter(doc_id) if doc_id else None,
+            query_filter=self._filter(doc_id, regions),
         ).points
         return [{"score": h.score, **h.payload} for h in hits]
+
+    def all_chunks(self) -> list[dict]:
+        """Every chunk payload (for the in-memory BM25 index)."""
+        if not self.client.collection_exists(self.collection):
+            return []
+        out: list[dict] = []
+        offset = None
+        while True:
+            points, offset = self.client.scroll(self.collection, limit=256, offset=offset)
+            out.extend(p.payload for p in points)
+            if offset is None:
+                return out
 
     def list_documents(self) -> dict[str, int]:
         """doc_id -> number of chunks. Scrolls all payloads: fine for hundreds of documents;
@@ -93,6 +117,23 @@ class ChunkStore:
             self.collection,
             count_filter=self._doc_filter(doc_id) if doc_id else None,
         ).count
+
+    @classmethod
+    def _filter(cls, doc_id: str | None, regions: list[str] | None) -> Filter | None:
+        must = []
+        if doc_id:
+            must.append(cls._doc_filter(doc_id))
+        if regions is not None:
+            # chunks of the asked region(s), plus documents without a region (general ones)
+            must.append(
+                Filter(
+                    should=[
+                        FieldCondition(key="region", match=MatchAny(any=regions)),
+                        IsEmptyCondition(is_empty=PayloadField(key="region")),
+                    ]
+                )
+            )
+        return Filter(must=must) if must else None
 
     @staticmethod
     def _doc_filter(doc_id: str) -> Filter:

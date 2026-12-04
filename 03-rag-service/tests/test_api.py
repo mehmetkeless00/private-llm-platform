@@ -4,13 +4,19 @@ import respx
 from fastapi.testclient import TestClient
 
 from app.main import create_app, doc_id_from
+from app.retrieval import RetrievalConfig
 
 CHAT_URL = "http://ollama/api/chat"
 
 
 @pytest.fixture
 def client(embedder, store):
-    app = create_app(embedder, store, chat_client=httpx.Client(base_url="http://ollama"))
+    app = create_app(
+        embedder,
+        store,
+        chat_client=httpx.Client(base_url="http://ollama"),
+        retrieval=RetrievalConfig("hybrid", region_filter=True),
+    )
     with TestClient(app) as c:
         yield c
 
@@ -26,7 +32,13 @@ def test_doc_id_from_filename():
 def test_upload_list_delete(client):
     r = upload(client)
     assert r.status_code == 201
-    assert r.json() == {"doc_id": "rules", "pages": 1, "empty_pages": 0, "chunks": 1}
+    assert r.json() == {
+        "doc_id": "rules",
+        "pages": 1,
+        "empty_pages": 0,
+        "chunks": 1,
+        "region": None,
+    }
     assert client.get("/documents").json() == [{"doc_id": "rules", "chunks": 1}]
     assert client.delete("/documents/rules").status_code == 204
     assert client.get("/documents").json() == []
@@ -77,3 +89,27 @@ def test_llm_errors_map_to_gateway_codes(client, side_effect, status):
 def test_question_validation(client):
     assert client.post("/ask", json={"question": "a"}).status_code == 422
     assert client.post("/ask", json={"question": "How often?", "k": 50}).status_code == 422
+
+
+@respx.mock
+def test_ask_uses_region_of_question(client):
+    for name, region, body in [
+        ("nsw.txt", "au-nsw", b"Rent increase needs 60 days notice."),
+        ("vic.txt", "au-vic", b"Rent increase needs 90 days notice."),
+    ]:
+        r = client.post(
+            "/documents", files={"file": (name, body, "text/plain")}, data={"region": region}
+        )
+        assert r.status_code == 201 and r.json()["region"] == region
+    respx.post(CHAT_URL).mock(
+        return_value=httpx.Response(200, json={"message": {"content": "90 days [1]."}})
+    )
+    r = client.post("/ask", json={"question": "In Victoria, rent increase notice?"})
+    assert [s["doc_id"] for s in r.json()["sources"]] == ["vic"]
+
+
+def test_upload_rejects_bad_region(client):
+    r = client.post(
+        "/documents", files={"file": ("a.txt", b"x", "text/plain")}, data={"region": "Mars!"}
+    )
+    assert r.status_code == 422

@@ -14,6 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "respx", "ruff"]
+rerank = ["fastembed"]  # cross-encoder reranker (ONNX, no PyTorch); RETRIEVAL=...+rerank
 
 [tool.setuptools]
 packages = ["app"]

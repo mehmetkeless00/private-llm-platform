@@ -1,0 +1,20 @@
+{
+  "_about": "Manual correctness review of saved answers (results/answers_<label>.json), done by reading every answer against the gold answer and the source page. Listed ids are WRONG; every other answerable question in that run was judged correct. Used to check the LLM judge. Reviewer: Claude (owner to spot-check).",
+  "dense-k4": {
+    "q08": "90 days and the Victorian 'Notice of rent increase' form: wrong jurisdiction (England: 2 months, Form 4A)",
+    "q15": "says 50 years for a flat (50 is for a house; flat = 90)",
+    "q30": "says the sources have no NSW information (gold chunk not retrieved)",
+    "q31": "24 hours instead of 48 hours (gold chunk not retrieved)",
+    "q35": "adds a '$700 a week or less' condition; the fact sheet says regardless of rent",
+    "q44": "says the notice period is not specified (flat-share agreement not retrieved)"
+  },
+  "hybrid-region-k4": {
+    "q10": "confused answer about section 21 and students; never says 'no, not in the first 12 months'",
+    "q31": "2 days' notice for prospective tenants instead of 48 hours for buyers (right page, wrong clause)",
+    "q44": "right document retrieved but says the notice period is not mentioned"
+  },
+  "hybrid-region-k8": {
+    "q10": "same confusion as k=4: student HMO ground instead of 'not in the first 12 months'",
+    "q31": "14 days (prospective tenants, last 14 days of the agreement) instead of 48 hours for buyers"
+  }
+}

@@ -19,10 +19,19 @@ from app import answer as answer_mod
 from app.documents import UnsupportedDocument
 from app.embeddings import Embedder
 from app.ingest import ingest
+from app.retrieval import RetrievalConfig, Retriever
 from app.store import ChunkStore
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB: the biggest corpus PDF is far below this
 DOC_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
+REGION = re.compile(r"^[a-z]{2,5}(-[a-z]{2,5})?$")  # "uk", "nz", "au-nsw"
+
+
+def config_from_env() -> RetrievalConfig:
+    """RETRIEVAL=hybrid+region+rerank style string. Default: best speed/quality trade-off
+    in the eval (see README)."""
+    parts = os.environ.get("RETRIEVAL", "hybrid+region").split("+")
+    return RetrievalConfig(parts[0], region_filter="region" in parts, rerank="rerank" in parts)
 
 
 def default_qdrant() -> QdrantClient:
@@ -39,12 +48,26 @@ def doc_id_from(filename: str) -> str:
 
 
 def create_app(
-    embedder=None, store: ChunkStore | None = None, chat_client: httpx.Client | None = None
+    embedder=None,
+    store: ChunkStore | None = None,
+    chat_client: httpx.Client | None = None,
+    retrieval: RetrievalConfig | None = None,
+    reranker=None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.embedder = embedder or Embedder()
         app.state.store = store or ChunkStore(default_qdrant())
+        config = retrieval or config_from_env()
+        if config.rerank and reranker is None:
+            from app.rerank import Reranker  # downloads ~80 MB on first start
+
+            app.state.reranker = Reranker()
+        else:
+            app.state.reranker = reranker
+        app.state.retriever = Retriever(
+            app.state.embedder, app.state.store, config, app.state.reranker
+        )
         app.state.chat = chat_client or httpx.Client(
             base_url=answer_mod.OLLAMA_URL,
             timeout=httpx.Timeout(180, connect=2),
@@ -77,6 +100,7 @@ def create_app(
         request: Request,
         file: Annotated[UploadFile, File()],
         doc_id: Annotated[str | None, Form()] = None,
+        region: Annotated[str | None, Form()] = None,
     ) -> dict:
         data = file.file.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
@@ -84,6 +108,8 @@ def create_app(
         doc_id = doc_id or doc_id_from(file.filename or "")
         if not DOC_ID.match(doc_id):
             raise HTTPException(422, "doc_id: lowercase letters, digits, _ and -, max 80")
+        if region is not None and not REGION.match(region):
+            raise HTTPException(422, "region: like 'uk', 'nz' or 'au-nsw'")
         try:
             result = ingest(
                 doc_id,
@@ -91,10 +117,12 @@ def create_app(
                 data,
                 request.app.state.embedder,
                 request.app.state.store,
+                region=region,
             )
         except UnsupportedDocument as e:
             raise HTTPException(415, str(e)) from e
-        return result.__dict__
+        request.app.state.retriever.invalidate()  # BM25 index must see the new chunks
+        return {**result.__dict__, "region": region}
 
     @app.get("/documents")
     def list_documents(request: Request) -> list[dict]:
@@ -107,6 +135,7 @@ def create_app(
         if store.count(doc_id) == 0:
             raise HTTPException(404, f"document not found: {doc_id}")
         store.delete_document(doc_id)
+        request.app.state.retriever.invalidate()
 
     class AskRequest(BaseModel):
         question: str = Field(min_length=3, max_length=1000)
@@ -118,8 +147,7 @@ def create_app(
         store: ChunkStore = request.app.state.store
         if store.count() == 0:
             raise HTTPException(409, "no documents uploaded yet")
-        vector = request.app.state.embedder.embed_one(body.question)
-        hits = store.search(vector, k=body.k, doc_id=body.doc_id)
+        hits = request.app.state.retriever.search(body.question, k=body.k, doc_id=body.doc_id)
         return answer_mod.answer(body.question, hits, client=request.app.state.chat)
 
     return app

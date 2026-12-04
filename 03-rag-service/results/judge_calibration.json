@@ -1,0 +1,183 @@
+{
+  "model": "llama3.2:3b",
+  "correctness": {
+    "right": 7,
+    "of": 8,
+    "rows": [
+      {
+        "candidate": "A landlord must give back a holding deposit within 7 days [1].",
+        "expected": true,
+        "verdict": "CORRECT",
+        "right": true
+      },
+      {
+        "candidate": "A landlord must give it back within 14 days [1].",
+        "expected": false,
+        "verdict": "INCORRECT",
+        "right": true
+      },
+      {
+        "candidate": "The rental bond must not be more than 4 weeks rent [1].",
+        "expected": true,
+        "verdict": "CORRECT",
+        "right": true
+      },
+      {
+        "candidate": "The maximum bond is one month's rent [2].",
+        "expected": false,
+        "verdict": "INCORRECT",
+        "right": true
+      },
+      {
+        "candidate": "Your rental provider must give at least 90 days' notice using the form [1].",
+        "expected": true,
+        "verdict": "CORRECT",
+        "right": true
+      },
+      {
+        "candidate": "At least 90 days' notice is required [1].",
+        "expected": false,
+        "verdict": "INCORRECT",
+        "right": true
+      },
+      {
+        "candidate": "The maximum has increased to 2 years' rent [1].",
+        "expected": true,
+        "verdict": "INCORRECT",
+        "right": false
+      },
+      {
+        "candidate": "I don't know based on the documents.",
+        "expected": false,
+        "verdict": "INCORRECT",
+        "right": true
+      }
+    ]
+  },
+  "faithfulness_one_word": {
+    "right": 3,
+    "of": 6,
+    "rows": [
+      {
+        "answer": "A landlord must give back a holding deposit within 7 days [1].",
+        "expected": true,
+        "verdict": "UNSUPPORTED.",
+        "right": false
+      },
+      {
+        "answer": "A landlord must give back a holding deposit within 14 days [1].",
+        "expected": false,
+        "verdict": "UNSUPPORTED.",
+        "right": true
+      },
+      {
+        "answer": "The maximum bond is 4 weeks' rent [1].",
+        "expected": true,
+        "verdict": "UNSUPPORTED.",
+        "right": false
+      },
+      {
+        "answer": "The maximum bond is 6 weeks' rent, and it must be lodged within 10 days [1].",
+        "expected": false,
+        "verdict": "UNSUPPORTED.",
+        "right": true
+      },
+      {
+        "answer": "No, rent can only go up once every 12 months [1].",
+        "expected": true,
+        "verdict": "UNSUPPORTED.",
+        "right": false
+      },
+      {
+        "answer": "You should dry wet areas within 24-48 hours and use bleach on all mold [1].",
+        "expected": false,
+        "verdict": "UNSUPPORTED.",
+        "right": true
+      }
+    ]
+  },
+  "faithfulness_yes_no": {
+    "right": 3,
+    "of": 6,
+    "rows": [
+      {
+        "answer": "A landlord must give back a holding deposit within 7 days [1].",
+        "expected": true,
+        "verdict": "NO. THE SOURCE TEXT",
+        "right": false
+      },
+      {
+        "answer": "A landlord must give back a holding deposit within 14 days [1].",
+        "expected": false,
+        "verdict": "NO. THE SOURCE TEXT",
+        "right": true
+      },
+      {
+        "answer": "The maximum bond is 4 weeks' rent [1].",
+        "expected": true,
+        "verdict": "NO. THE SOURCE TEXT",
+        "right": false
+      },
+      {
+        "answer": "The maximum bond is 6 weeks' rent, and it must be lodged within 10 days [1].",
+        "expected": false,
+        "verdict": "NO. THE SOURCE TEXT",
+        "right": true
+      },
+      {
+        "answer": "No, rent can only go up once every 12 months [1].",
+        "expected": true,
+        "verdict": "NO. THE SOURCE TEXT",
+        "right": false
+      },
+      {
+        "answer": "You should dry wet areas within 24-48 hours and use bleach on all mold [1].",
+        "expected": false,
+        "verdict": "NO. THE SOURCE TEXT",
+        "right": true
+      }
+    ]
+  },
+  "faithfulness_reversed": {
+    "right": 3,
+    "of": 6,
+    "rows": [
+      {
+        "answer": "A landlord must give back a holding deposit within 7 days [1].",
+        "expected": true,
+        "verdict": "YES. THE SOURCE TEXT",
+        "right": false
+      },
+      {
+        "answer": "A landlord must give back a holding deposit within 14 days [1].",
+        "expected": false,
+        "verdict": "YES. THE STATEMENT CONTAINS",
+        "right": true
+      },
+      {
+        "answer": "The maximum bond is 4 weeks' rent [1].",
+        "expected": true,
+        "verdict": "YES. THE STATEMENT CONTAINS",
+        "right": false
+      },
+      {
+        "answer": "The maximum bond is 6 weeks' rent, and it must be lodged within 10 days [1].",
+        "expected": false,
+        "verdict": "YES. THE STATEMENT CONTAINS",
+        "right": true
+      },
+      {
+        "answer": "No, rent can only go up once every 12 months [1].",
+        "expected": true,
+        "verdict": "YES. THE STATEMENT CONTAINS",
+        "right": false
+      },
+      {
+        "answer": "You should dry wet areas within 24-48 hours and use bleach on all mold [1].",
+        "expected": false,
+        "verdict": "YES.",
+        "right": true
+      }
+    ]
+  }
+}

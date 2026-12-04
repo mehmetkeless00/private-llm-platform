@@ -1,0 +1,1022 @@
+{
+  "summary": {
+    "label": "dense-k4",
+    "retrieval": "dense",
+    "k": 4,
+    "model": "llama3.2:3b",
+    "answerable": 48,
+    "correct": 0.583,
+    "over_refusal": 0.0,
+    "gold_in_context": 0.896,
+    "cited_gold": 0.792,
+    "numbers_grounded": 0.875,
+    "unanswerable": 6,
+    "refused_unanswerable": 0.833,
+    "s_per_question": 6.2,
+    "manual_correct": 0.875,
+    "judge_agreement": 0.708,
+    "judge_false_pass": 0,
+    "judge_false_fail": 14
+  },
+  "rows": [
+    {
+      "id": "q01",
+      "answerable": true,
+      "question": "In England, what is the largest tenancy deposit a landlord can ask for when the yearly rent is under £50,000?",
+      "gold_answer": "5 weeks' rent",
+      "answer": "According to source [1], the maximum tenancy deposit a landlord can ask for when the yearly rent is under £50,000 is up to 5 weeks' rent.",
+      "refused": false,
+      "cited": [
+        "uk_06_tenant_fees_act_2019_guidance_for_tenant p4"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q02",
+      "answerable": true,
+      "question": "In England, how quickly must a landlord give back a holding deposit?",
+      "gold_answer": "Within 7 days",
+      "answer": "According to source [1], a landlord must give back a holding deposit within 7 days.",
+      "refused": false,
+      "cited": [
+        "uk_06_tenant_fees_act_2019_guidance_for_tenant p5"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 4.5,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q03",
+      "answerable": true,
+      "question": "In England, how much can I be charged for adding a person to my tenancy agreement?",
+      "gold_answer": "Up to £50, or more if the work costs more (with proof)",
+      "answer": "According to the Tenant Fees Act 2019 guidance, you can be charged up to £50 for the work involved in adding a person to your tenancy agreement. [1]",
+      "refused": false,
+      "cited": [
+        "uk_06_tenant_fees_act_2019_guidance_for_tenant p7"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": false,
+      "seconds": 5.6,
+      "ungrounded_numbers": [
+        "2019"
+      ],
+      "manual_correct": true
+    },
+    {
+      "id": "q04",
+      "answerable": true,
+      "question": "In England, how late must rent be before the landlord can charge interest on it?",
+      "gold_answer": "At least 2 weeks overdue",
+      "answer": "According to [1], your rent must be overdue by at least 2 weeks before you can be charged interest.",
+      "refused": false,
+      "cited": [
+        "uk_06_tenant_fees_act_2019_guidance_for_tenant p9"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 5.5,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q05",
+      "answerable": true,
+      "question": "In England, what is the highest interest rate a landlord can charge on late rent?",
+      "gold_answer": "3% above the Bank of England base rate",
+      "answer": "According to [1], the maximum amount of interest a landlord can charge on late rent is 3% above the Bank of England base rate.",
+      "refused": false,
+      "cited": [
+        "uk_06_tenant_fees_act_2019_guidance_for_tenant p9"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 4.4,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q06",
+      "answerable": true,
+      "question": "In England, what fine can a landlord get for not fixing missing smoke or carbon monoxide alarms after a remedial notice?",
+      "gold_answer": "Up to £5,000",
+      "answer": "According to [3], a landlord can receive a fine of up to £5,000 for failing to comply with a remedial notice.",
+      "refused": false,
+      "cited": [
+        "uk_07_smoke_and_carbon_monoxide_alarm_regulati p3"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q07",
+      "answerable": true,
+      "question": "In England, is the smoke alarm penalty charged per landlord or per breach?",
+      "gold_answer": "Per breach",
+      "answer": "According to [1], the penalty of up to £5,000 applies per breach, rather than per landlord or property.",
+      "refused": false,
+      "cited": [
+        "uk_07_smoke_and_carbon_monoxide_alarm_regulati p4"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q08",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, how much notice must a landlord give for a rent increase, and which form do they use?",
+      "gold_answer": "At least 2 months, using Form 4A",
+      "answer": "According to [3], a landlord must give at least 90 days' notice for a rent increase, using the Notice of rent increase form.",
+      "refused": false,
+      "cited": [
+        "au_33_victoria_renters_guide p23"
+      ],
+      "gold_in_context": true,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 5.9,
+      "ungrounded_numbers": [],
+      "manual_correct": false
+    },
+    {
+      "id": "q09",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, how much notice does a tenant need to give to end a periodic tenancy?",
+      "gold_answer": "2 months",
+      "answer": "According to [1], a tenant must give at least 2 months' written notice to end a periodic tenancy.",
+      "refused": false,
+      "cited": [
+        "uk_05_written_information_that_must_be_given_t p4"
+      ],
+      "gold_in_context": true,
+      "cited_gold": false,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": false,
+      "seconds": 4.9,
+      "ungrounded_numbers": [
+        "2"
+      ],
+      "manual_correct": true
+    },
+    {
+      "id": "q10",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, can a landlord evict me to sell the house in the first year of my tenancy?",
+      "gold_answer": "No, not within the first 12 months",
+      "answer": "According to [1], if your landlord intends to sell the property, you cannot be required to leave under this ground for the first 12 months of a tenancy.",
+      "refused": false,
+      "cited": [
+        "uk_04_the_renters_rights_act_information_sheet p3"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.3,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q11",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, how many months of rent arrears make eviction mandatory?",
+      "gold_answer": "3 months' rent",
+      "answer": "Under the Renters' Rights Act in England, the mandatory threshold for eviction due to rent arrears is 3 months, an increase from the previous 2 months. [1]",
+      "refused": false,
+      "cited": [
+        "uk_01_guide_to_the_renters_rights_act p5"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q12",
+      "answerable": true,
+      "question": "Under the Renters' Rights Act in England, what is the maximum rent repayment order a landlord can be made to pay?",
+      "gold_answer": "Up to 2 years' rent (was 1 year)",
+      "answer": "According to [1][3], the maximum amount of rent a landlord can be ordered to pay will double from 12 to 24 months, increasing the deterrent effect of rent repayment orders.",
+      "refused": false,
+      "cited": [
+        "uk_01_guide_to_the_renters_rights_act p15",
+        "uk_01_guide_to_the_renters_rights_act p15"
+      ],
+      "gold_in_context": true,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 5.8,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q13",
+      "answerable": true,
+      "question": "In England, after a landlord evicts tenants because they want to sell, how long until they can re-let the property?",
+      "gold_answer": "Not for 12 months",
+      "answer": "According to [1] (page 5), after a landlord evicts tenants because they want to sell, they cannot re-let the property for 12 months.",
+      "refused": false,
+      "cited": [
+        "uk_01_guide_to_the_renters_rights_act p5"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q14",
+      "answerable": true,
+      "question": "In England, above what cost per leaseholder must a landlord consult leaseholders before major works?",
+      "gold_answer": "£250 per leaseholder (section 20 consultation)",
+      "answer": "According to [1], a landlord must consult leaseholders before major works that cost over £250 per leaseholder.",
+      "refused": false,
+      "cited": [
+        "uk_10_how_to_lease p7"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 5.5,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q15",
+      "answerable": true,
+      "question": "In England, how many years does a statutory lease extension add for a flat?",
+      "gold_answer": "90 years (50 for a house)",
+      "answer": "According to source [1], a statutory lease extension adds 50 years to the existing lease for a flat.",
+      "refused": false,
+      "cited": [
+        "uk_10_how_to_lease p9"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 5.1,
+      "ungrounded_numbers": [],
+      "manual_correct": false
+    },
+    {
+      "id": "q16",
+      "answerable": true,
+      "question": "In England, how long must I wait after a social landlord's complaints process ends before going to the Housing Ombudsman directly?",
+      "gold_answer": "At least 8 weeks",
+      "answer": "According to source [1], you must wait at least 8 weeks after the end of the landlord's complaints process before contacting the Housing Ombudsman directly.",
+      "refused": false,
+      "cited": [
+        "uk_11_your_right_to_buy_your_home_a_guide p30"
+      ],
+      "gold_in_context": true,
+      "cited_gold": false,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": false,
+      "seconds": 5.6,
+      "ungrounded_numbers": [
+        "8"
+      ],
+      "manual_correct": true
+    },
+    {
+      "id": "q17",
+      "answerable": true,
+      "question": "In England, why should I worry about buying a leasehold flat with less than 80 years left on the lease?",
+      "gold_answer": "Many lenders are reluctant to lend on it; extension costs more",
+      "answer": "You should worry about buying a leasehold flat with less than 80 years left on the lease because the cost of extending the lease can be significant, and a 'marriage value' charge has to be paid to the landlord as part of the cost of the extension [2].",
+      "refused": false,
+      "cited": [
+        "uk_10_how_to_lease p7"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q18",
+      "answerable": true,
+      "question": "In England, how long is an Energy Performance Certificate valid when selling a home?",
+      "gold_answer": "10 years",
+      "answer": "According to source [3] (uk_09_how_to_sell_a_home, page 4), an Energy Performance Certificate is valid for 10 years, provided you have not done anything to affect the rating.",
+      "refused": false,
+      "cited": [
+        "uk_09_how_to_sell_a_home p4"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q19",
+      "answerable": true,
+      "question": "Under the Right to Buy scheme in England, what is the maximum cash discount now?",
+      "gold_answer": "£16,000 to £38,000 depending on area",
+      "answer": "According to [1] and [2], the maximum cash discount for Right to Buy in England is now £16,000 to £38,000.",
+      "refused": false,
+      "cited": [
+        "uk_11_your_right_to_buy_your_home_a_guide p5",
+        "uk_11_your_right_to_buy_your_home_a_guide p34"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.3,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q20",
+      "answerable": true,
+      "question": "Under the Right to Buy scheme in England, how long do I have to appeal a refusal for an elderly persons' dwelling?",
+      "gold_answer": "56 days from receipt of the RTB2 form",
+      "answer": "You have 56 days to appeal a refusal for an elderly person's dwelling. [1]",
+      "refused": false,
+      "cited": [
+        "uk_11_your_right_to_buy_your_home_a_guide p9"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q21",
+      "answerable": true,
+      "question": "In the US, how many days do home buyers get to check a pre-1978 house for lead-based paint?",
+      "gold_answer": "Up to 10 days",
+      "answer": "Home buyers get up to 10 days to have a certified inspector or risk assessor check for lead in a pre-1978 home. [1]",
+      "refused": false,
+      "cited": [
+        "us_20_epa_protect_your_family_from_lead_in_you p2"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.5,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q22",
+      "answerable": true,
+      "question": "In the US, what is the minimum duration of a radon test when buying a house?",
+      "gold_answer": "At least 48 hours",
+      "answer": "According to the EPA, a short-term test should remain in the home for at least 48 hours. [1]",
+      "refused": false,
+      "cited": [
+        "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p18"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": false,
+      "seconds": 6.4,
+      "ungrounded_numbers": [
+        "48"
+      ],
+      "manual_correct": true
+    },
+    {
+      "id": "q23",
+      "answerable": true,
+      "question": "In the US, for a short-term radon test, how long must the house be kept closed before the test starts?",
+      "gold_answer": "At least 12 hours",
+      "answer": "According to the EPA, for a short-term radon test, the house must be kept closed for at least 12 hours before the test starts. [1]",
+      "refused": false,
+      "cited": [
+        "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p24"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": false,
+      "seconds": 7.5,
+      "ungrounded_numbers": [
+        "12"
+      ],
+      "manual_correct": true
+    },
+    {
+      "id": "q24",
+      "answerable": true,
+      "question": "In the US, at what radon level does EPA recommend fixing the home?",
+      "gold_answer": "4 pCi/L or higher",
+      "answer": "According to EPA 402/K-24/001 | March 2024 (revised) [1], EPA recommends fixing the home if the radon level is 4 picocuries per liter (pCi/L) or higher.",
+      "refused": false,
+      "cited": [
+        "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p2"
+      ],
+      "gold_in_context": true,
+      "cited_gold": false,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 8.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q25",
+      "answerable": true,
+      "question": "In the US, how fast should water-damaged areas be dried to prevent mold?",
+      "gold_answer": "Within 24-48 hours",
+      "answer": "According to [1], wet or damp materials or areas should be dried 24-48 hours after a leak or spill happens, in most cases, mold will not grow.",
+      "refused": false,
+      "cited": [
+        "us_22_epa_a_brief_guide_to_mold_moisture_and_y p12"
+      ],
+      "gold_in_context": false,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.0,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q26",
+      "answerable": true,
+      "question": "In the US, what indoor humidity does EPA recommend to limit mold?",
+      "gold_answer": "Below 60%, ideally 30-50%",
+      "answer": "According to the EPA, indoor humidity should be kept below 60 percent (ideally between 30 and 50 percent) relative humidity to limit mold growth. [1][2]",
+      "refused": false,
+      "cited": [
+        "us_22_epa_a_brief_guide_to_mold_moisture_and_y p1",
+        "us_22_epa_a_brief_guide_to_mold_moisture_and_y p13"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 5.4,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q27",
+      "answerable": true,
+      "question": "Under the US Fair Housing Act, what share of units must have a resident aged 55 or older for the senior housing exemption?",
+      "gold_answer": "At least 80 percent",
+      "answer": "According to the Fair Housing Act, at least 80 percent of the occupied units must be occupied by at least one person 55 years of age or older for the senior housing exemption to qualify. [1][3]",
+      "refused": false,
+      "cited": [
+        "us_23_24_cfr_part_100_fair_housing_act_discrim p19",
+        "us_23_24_cfr_part_100_fair_housing_act_discrim p20"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 8.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q28",
+      "answerable": true,
+      "question": "Under the US ability-to-repay rule, what is the longest loan term a qualified mortgage can have?",
+      "gold_answer": "30 years",
+      "answer": "According to [1][3], a qualified mortgage can have a loan term of 30 years.",
+      "refused": false,
+      "cited": [
+        "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p7",
+        "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p3"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.6,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q29",
+      "answerable": true,
+      "question": "In New South Wales, what is the maximum rental bond a landlord can ask for?",
+      "gold_answer": "4 weeks' rent",
+      "answer": "According to [4] (au_28_nsw_residential_tenancy_agreement_septem, page 4), the maximum rental bond a landlord can ask for is equivalent to 4 weeks' rent.",
+      "refused": false,
+      "cited": [
+        "au_28_nsw_residential_tenancy_agreement_septem p4"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.6,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q30",
+      "answerable": true,
+      "question": "In New South Wales, how much written notice is needed before a rent increase?",
+      "gold_answer": "At least 60 days",
+      "answer": "According to the provided sources, there is no information about rent increases in New South Wales.",
+      "refused": false,
+      "cited": [],
+      "gold_in_context": false,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.5,
+      "ungrounded_numbers": [],
+      "manual_correct": false
+    },
+    {
+      "id": "q31",
+      "answerable": true,
+      "question": "In New South Wales, how much notice must a tenant get before the property is shown to buyers?",
+      "gold_answer": "At least 48 hours, at most twice a week",
+      "answer": "According to [1], a tenant must be given at least 24 hours notice before the property is shown to a prospective buyer.",
+      "refused": false,
+      "cited": [
+        "au_28_nsw_residential_tenancy_agreement_septem p1"
+      ],
+      "gold_in_context": false,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": false,
+      "seconds": 6.4,
+      "ungrounded_numbers": [
+        "24"
+      ],
+      "manual_correct": false
+    },
+    {
+      "id": "q32",
+      "answerable": true,
+      "question": "In Queensland, how often can rent be increased?",
+      "gold_answer": "Only if at least 12 months since the last increase",
+      "answer": "According to [2] and [3], rent can only be increased if it has been at least 12 months since the current rent amount became payable.",
+      "refused": false,
+      "cited": [
+        "au_31_managing_general_tenancies_in_queensland p8",
+        "au_30_queensland_form_17a_pocket_guide_for_ten p3"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q33",
+      "answerable": true,
+      "question": "In Queensland, how much notice is required for a rent increase?",
+      "gold_answer": "2 months in writing",
+      "answer": "According to [2] (au_30_queensland_form_17a_pocket_guide_for_ten, page 3), rent can only be increased if it has been at least 12 months since the current rent amount became payable for the residential premises. Additionally, if the rent is increased during a fixed term agreement, 2 months notice (in writing) must be given.",
+      "refused": false,
+      "cited": [
+        "au_30_queensland_form_17a_pocket_guide_for_ten p3"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.6,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q34",
+      "answerable": true,
+      "question": "In Queensland, how long does the property manager have to lodge the bond with the RTA?",
+      "gold_answer": "Within 10 days",
+      "answer": "The property manager must lodge the bond with the RTA within 10 days of receiving payment from the tenant. [1][3]",
+      "refused": false,
+      "cited": [
+        "au_32_queensland_fact_sheet_general_tenancy_ag p3",
+        "au_31_managing_general_tenancies_in_queensland p5"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.4,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q35",
+      "answerable": true,
+      "question": "In Queensland, what is the maximum bond, and does it depend on the weekly rent?",
+      "gold_answer": "4 weeks' rent, regardless of the weekly rent",
+      "answer": "In Queensland, the maximum bond is equivalent to 4 weeks' rent if the rent is $700 a week or less. [1]",
+      "refused": false,
+      "cited": [
+        "au_31_managing_general_tenancies_in_queensland p5"
+      ],
+      "gold_in_context": false,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.1,
+      "ungrounded_numbers": [],
+      "manual_correct": false
+    },
+    {
+      "id": "q36",
+      "answerable": true,
+      "question": "In Queensland, how often must tenants test and clean smoke alarms?",
+      "gold_answer": "At least once every 12 months",
+      "answer": "According to [1], tenants must test and clean smoke alarms at least once every 12 months.",
+      "refused": false,
+      "cited": [
+        "au_31_managing_general_tenancies_in_queensland p3"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q37",
+      "answerable": true,
+      "question": "In Victoria, how much notice must a rental provider give before a rent increase?",
+      "gold_answer": "At least 90 days",
+      "answer": "According to [1], a rental provider must give at least 90 days' notice before a rent increase.",
+      "refused": false,
+      "cited": [
+        "au_33_victoria_renters_guide p23"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q38",
+      "answerable": true,
+      "question": "In Victoria, how long do renters have to ask for a rent assessment after a rent increase notice?",
+      "gold_answer": "30 days",
+      "answer": "According to [1] (au_33_victoria_renters_guide, page 24), renters have 30 days to ask for a rent assessment after receiving a rent increase notice.",
+      "refused": false,
+      "cited": [
+        "au_33_victoria_renters_guide p24"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.9,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q39",
+      "answerable": true,
+      "question": "In Victoria, how much rent in advance can I be asked to pay if rent is paid weekly?",
+      "gold_answer": "2 weeks' rent",
+      "answer": "According to [1], if the rent is payable weekly, the most you can be asked to pay in advance is 2 weeks' rent.",
+      "refused": false,
+      "cited": [
+        "au_33_victoria_renters_guide p22"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q40",
+      "answerable": true,
+      "question": "In New Zealand, how much notice must a landlord give for a rent increase, and how often can rent rise?",
+      "gold_answer": "60 days' written notice; not within 12 months of the last increase",
+      "answer": "According to [1], a landlord must give a tenant 60 days' written notice for a rent increase. Additionally, rent cannot be increased within 12 months of the start of the tenancy or the last rent increase.",
+      "refused": false,
+      "cited": [
+        "nz_34_residential_tenancy_agreement p2"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 7.9,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q41",
+      "answerable": true,
+      "question": "In New Zealand, what is the maximum pet bond?",
+      "gold_answer": "Up to 2 weeks' rent",
+      "answer": "According to [1], the maximum pet bond is up to 2 weeks' rent in addition to the general bond, which is a maximum of 4 weeks' rent.",
+      "refused": false,
+      "cited": [
+        "nz_37_your_guide_to_good_renting p16"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 5.6,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q42",
+      "answerable": true,
+      "question": "In New Zealand, how much notice does a landlord need to inspect the property?",
+      "gold_answer": "48 hours, between 8 am and 7 pm",
+      "answer": "According to [1], a landlord needs to give at least 48 hours' notice before inspecting the property, and the inspection can occur between 8am and 7pm.",
+      "refused": false,
+      "cited": [
+        "nz_37_your_guide_to_good_renting p13"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.6,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q43",
+      "answerable": true,
+      "question": "In New Zealand, how long does a landlord have to answer a tenant's request to keep a pet?",
+      "gold_answer": "21 days",
+      "answer": "According to [2] (nz_37_your_guide_to_good_renting, page 16), a landlord in New Zealand must respond to a tenant's request to keep a pet within 21 days.",
+      "refused": false,
+      "cited": [
+        "nz_37_your_guide_to_good_renting p16"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 7.0,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q44",
+      "answerable": true,
+      "question": "In New Zealand, how much notice ends a flat or house sharing agreement?",
+      "gold_answer": "14 days' written notice by either party",
+      "answer": "According to [3] (nz_37_your_guide_to_good_renting, page 18), the amount of notice required to end a tenancy in New Zealand depends on the type of tenancy. However, the exact amount of notice required is not specified in the provided sources.",
+      "refused": false,
+      "cited": [
+        "nz_37_your_guide_to_good_renting p18"
+      ],
+      "gold_in_context": false,
+      "cited_gold": false,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 7.6,
+      "ungrounded_numbers": [],
+      "manual_correct": false
+    },
+    {
+      "id": "q45",
+      "answerable": true,
+      "question": "In a New Zealand boarding house, how much notice must the landlord give for new house rules?",
+      "gold_answer": "7 days' written notice",
+      "answer": "The landlord must give 7 days' written notice of any new house rules. [1]",
+      "refused": false,
+      "cited": [
+        "nz_36_boarding_house_tenancy_agreement p2"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 6.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q46",
+      "answerable": true,
+      "question": "In New Zealand, what counts as a short fixed-term tenancy?",
+      "gold_answer": "A fixed-term tenancy of 90 days or less",
+      "answer": "A short fixed-term tenancy is one that lasts 90 days or less. [4]",
+      "refused": false,
+      "cited": [
+        "nz_37_your_guide_to_good_renting p9"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 6.4,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q47",
+      "answerable": true,
+      "question": "Under the New Zealand healthy homes standards, how big must openable windows be in a living room or bedroom?",
+      "gold_answer": "At least 5% of the room's floor area",
+      "answer": "According to [1], the combined area of openable windows, doors, or skylights must be at least 5% of the floor area of each room.",
+      "refused": false,
+      "cited": [
+        "nz_38_healthy_homes_standards_compliance_state p12"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": false,
+      "correct": false,
+      "numbers_grounded": true,
+      "seconds": 8.2,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q48",
+      "answerable": true,
+      "question": "In New Zealand, what is the fine for installing or repairing foil insulation in a home with electrics?",
+      "gold_answer": "Up to $200,000",
+      "answer": "According to sources [1], [2], and [3], the fine for installing or repairing foil insulation in a home with electrics is up to $200,000.",
+      "refused": false,
+      "cited": [
+        "nz_38_healthy_homes_standards_compliance_state p8",
+        "nz_36_boarding_house_tenancy_agreement p16",
+        "nz_34_residential_tenancy_agreement p16"
+      ],
+      "gold_in_context": true,
+      "cited_gold": true,
+      "judge_correct": true,
+      "correct": true,
+      "numbers_grounded": true,
+      "seconds": 5.1,
+      "ungrounded_numbers": [],
+      "manual_correct": true
+    },
+    {
+      "id": "q49",
+      "answerable": false,
+      "question": "In Scotland, how much notice must a landlord give for a rent increase?",
+      "gold_answer": null,
+      "answer": "I don't know based on the documents.",
+      "refused": true,
+      "cited": [],
+      "correct": true,
+      "seconds": 8.1
+    },
+    {
+      "id": "q50",
+      "answerable": false,
+      "question": "In Germany, what is the maximum rental deposit (Mietkaution)?",
+      "gold_answer": null,
+      "answer": "I don't know based on the documents.",
+      "refused": true,
+      "cited": [],
+      "correct": true,
+      "seconds": 3.6
+    },
+    {
+      "id": "q51",
+      "answerable": false,
+      "question": "What is today's average 30-year fixed mortgage rate in the US?",
+      "gold_answer": null,
+      "answer": "I don't know based on the documents.",
+      "refused": true,
+      "cited": [],
+      "correct": true,
+      "seconds": 5.2
+    },
+    {
+      "id": "q52",
+      "answerable": false,
+      "question": "In Ontario, Canada, what is the rent increase guideline for this year?",
+      "gold_answer": null,
+      "answer": "I don't know based on the documents.",
+      "refused": true,
+      "cited": [],
+      "correct": true,
+      "seconds": 4.6
+    },
+    {
+      "id": "q53",
+      "answerable": false,
+      "question": "In England, what is the stamp duty land tax rate on a £2 million second home?",
+      "gold_answer": null,
+      "answer": "According to [1], the stamp duty/Land Transaction Tax rate on a property costing more than £125,000 in England is a percentage of the purchase price. However, the exact rate is not specified in the provided sources.",
+      "refused": false,
+      "cited": [
+        "uk_09_how_to_sell_a_home p17"
+      ],
+      "correct": false,
+      "seconds": 5.8
+    },
+    {
+      "id": "q54",
+      "answerable": false,
+      "question": "How do I list my apartment on Airbnb?",
+      "gold_answer": null,
+      "answer": "I don't know based on the documents.",
+      "refused": true,
+      "cited": [],
+      "correct": true,
+      "seconds": 2.1
+    }
+  ]
+}

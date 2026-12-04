@@ -46,3 +46,6 @@ wandb/
 
 # Local Qdrant storage (03-rag-service)
 qdrant_data/
+
+# downloaded reranker / embedding model files (fastembed)
+model_cache/

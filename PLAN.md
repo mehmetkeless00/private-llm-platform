@@ -142,7 +142,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 2 — Retrieval + cited answers
 - [x] `POST /ask`: retrieve top-k → prompt with numbered sources → answer with `[1]`-style citations
 - [x] Response includes sources (doc name, page, snippet); "I don't know" via the prompt
-- [ ] "I don't know" from a retrieval score threshold (tune it on the Day 3 eval set)
+- [ ] "I don't know" from a retrieval score threshold (tune it on the Day 3 eval set) — still open: 1 of 6 unanswerable (stamp duty) is answered anyway
 - ✅ `/ask` returns an answer with correct, clickable sources
 
 ### Day 3 — Evaluation set & retrieval metrics
@@ -151,8 +151,8 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Baseline retrieval metrics table
 
 ### Day 4 — Improve & measure
-- [ ] Experiments: chunk size, top-k, hybrid search (dense + BM25/sparse), small reranker
-- [ ] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation)
+- [x] Experiments: chunk size, top-k, hybrid search (dense + BM25/sparse), small reranker (+ jurisdiction filter; default `hybrid+region`, hit@5 0.90 → 1.00)
+- [x] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation) (manual 87.5% → 93.8%; 3B judge fails faithfulness → rule-based number check)
 - ✅ Comparison table: baseline vs each improvement
 
 ### Day 5 — Hardening  🏁 Milestone 3

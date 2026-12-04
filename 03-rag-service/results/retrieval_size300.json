@@ -1,0 +1,1213 @@
+{
+  "ingest_s": 69.1,
+  "summaries": [
+    {
+      "label": "size300",
+      "retrieval": "dense",
+      "embed_model": "nomic-embed-text",
+      "size": 300,
+      "overlap": 60,
+      "files": 27,
+      "chunks": 914,
+      "questions": 48,
+      "hit@1": 0.562,
+      "hit@3": 0.833,
+      "hit@5": 0.896,
+      "hit@10": 1.0,
+      "mrr": 0.713,
+      "ms_per_query": 27
+    },
+    {
+      "label": "size300",
+      "retrieval": "hybrid+region",
+      "embed_model": "nomic-embed-text",
+      "size": 300,
+      "overlap": 60,
+      "files": 27,
+      "chunks": 914,
+      "questions": 48,
+      "hit@1": 0.792,
+      "hit@3": 0.979,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr": 0.876,
+      "ms_per_query": 38
+    },
+    {
+      "label": "size300",
+      "retrieval": "hybrid+region+rerank",
+      "embed_model": "nomic-embed-text",
+      "size": 300,
+      "overlap": 60,
+      "files": 27,
+      "chunks": 914,
+      "questions": 48,
+      "hit@1": 0.75,
+      "hit@3": 0.958,
+      "hit@5": 0.979,
+      "hit@10": 1.0,
+      "mrr": 0.861,
+      "ms_per_query": 1454
+    }
+  ],
+  "per_question": {
+    "dense": [
+      {
+        "id": "q01",
+        "question": "In England, what is the largest tenancy deposit a landlord can ask for when the yearly rent is under \u00a350,000?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[4]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q02",
+        "question": "In England, how quickly must a landlord give back a holding deposit?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[5]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q03",
+        "question": "In England, how much can I be charged for adding a person to my tenancy agreement?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[7]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q04",
+        "question": "In England, how late must rent be before the landlord can charge interest on it?",
+        "rank": 2,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[9]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p6",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q05",
+        "question": "In England, what is the highest interest rate a landlord can charge on late rent?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[9]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q06",
+        "question": "In England, what fine can a landlord get for not fixing missing smoke or carbon monoxide alarms after a remedial notice?",
+        "rank": 1,
+        "gold": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p[3, 4]",
+        "top1": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q07",
+        "question": "In England, is the smoke alarm penalty charged per landlord or per breach?",
+        "rank": 1,
+        "gold": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p[4]",
+        "top1": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q08",
+        "question": "Under the Renters' Rights Act in England, how much notice must a landlord give for a rent increase, and which form do they use?",
+        "rank": 6,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[4]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q09",
+        "question": "Under the Renters' Rights Act in England, how much notice does a tenant need to give to end a periodic tenancy?",
+        "rank": 2,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[5]",
+        "top1": "nz_34_residential_tenancy_agreement p4",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q10",
+        "question": "Under the Renters' Rights Act in England, can a landlord evict me to sell the house in the first year of my tenancy?",
+        "rank": 1,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[6]",
+        "top1": "uk_04_the_renters_rights_act_information_sheet p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q11",
+        "question": "Under the Renters' Rights Act in England, how many months of rent arrears make eviction mandatory?",
+        "rank": 1,
+        "gold": "uk_03_renters_rights_act_an_overview_for_landl p[7]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q12",
+        "question": "Under the Renters' Rights Act in England, what is the maximum rent repayment order a landlord can be made to pay?",
+        "rank": 3,
+        "gold": "uk_03_renters_rights_act_an_overview_for_landl p[9]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p15",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q13",
+        "question": "In England, after a landlord evicts tenants because they want to sell, how long until they can re-let the property?",
+        "rank": 2,
+        "gold": "uk_01_guide_to_the_renters_rights_act p[5]",
+        "top1": "uk_02_renters_rights_act_overview_for_tenants p6",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q14",
+        "question": "In England, above what cost per leaseholder must a landlord consult leaseholders before major works?",
+        "rank": 1,
+        "gold": "uk_10_how_to_lease p[7, 8]",
+        "top1": "uk_10_how_to_lease p8",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q15",
+        "question": "In England, how many years does a statutory lease extension add for a flat?",
+        "rank": 3,
+        "gold": "uk_10_how_to_lease p[9]",
+        "top1": "uk_10_how_to_lease p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q16",
+        "question": "In England, how long must I wait after a social landlord's complaints process ends before going to the Housing Ombudsman directly?",
+        "rank": 8,
+        "gold": "uk_10_how_to_lease p[10]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p7",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q17",
+        "question": "In England, why should I worry about buying a leasehold flat with less than 80 years left on the lease?",
+        "rank": 2,
+        "gold": "uk_08_how_to_buy_a_home p[8]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p23",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q18",
+        "question": "In England, how long is an Energy Performance Certificate valid when selling a home?",
+        "rank": 1,
+        "gold": "uk_09_how_to_sell_a_home p[4]",
+        "top1": "uk_09_how_to_sell_a_home p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q19",
+        "question": "Under the Right to Buy scheme in England, what is the maximum cash discount now?",
+        "rank": 1,
+        "gold": "uk_11_your_right_to_buy_your_home_a_guide p[5, 13]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q20",
+        "question": "Under the Right to Buy scheme in England, how long do I have to appeal a refusal for an elderly persons' dwelling?",
+        "rank": 1,
+        "gold": "uk_11_your_right_to_buy_your_home_a_guide p[9]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q21",
+        "question": "In the US, how many days do home buyers get to check a pre-1978 house for lead-based paint?",
+        "rank": 1,
+        "gold": "us_20_epa_protect_your_family_from_lead_in_you p[2]",
+        "top1": "us_20_epa_protect_your_family_from_lead_in_you p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q22",
+        "question": "In the US, what is the minimum duration of a radon test when buying a house?",
+        "rank": 1,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[18]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p18",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q23",
+        "question": "In the US, for a short-term radon test, how long must the house be kept closed before the test starts?",
+        "rank": 2,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[24]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p18",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q24",
+        "question": "In the US, at what radon level does EPA recommend fixing the home?",
+        "rank": 2,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[13, 18, 19, 25, 26]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q25",
+        "question": "In the US, how fast should water-damaged areas be dried to prevent mold?",
+        "rank": 4,
+        "gold": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p[4]",
+        "top1": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p12",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q26",
+        "question": "In the US, what indoor humidity does EPA recommend to limit mold?",
+        "rank": 2,
+        "gold": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p[13]",
+        "top1": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p1",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q27",
+        "question": "Under the US Fair Housing Act, what share of units must have a resident aged 55 or older for the senior housing exemption?",
+        "rank": 1,
+        "gold": "us_23_24_cfr_part_100_fair_housing_act_discrim p[20, 21]",
+        "top1": "us_23_24_cfr_part_100_fair_housing_act_discrim p20",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q28",
+        "question": "Under the US ability-to-repay rule, what is the longest loan term a qualified mortgage can have?",
+        "rank": 1,
+        "gold": "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p[7]",
+        "top1": "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q29",
+        "question": "In New South Wales, what is the maximum rental bond a landlord can ask for?",
+        "rank": 3,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[4]",
+        "top1": "nz_37_your_guide_to_good_renting p10",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q30",
+        "question": "In New South Wales, how much written notice is needed before a rent increase?",
+        "rank": 10,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[7]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q31",
+        "question": "In New South Wales, how much notice must a tenant get before the property is shown to buyers?",
+        "rank": 7,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[11]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p13",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q32",
+        "question": "In Queensland, how often can rent be increased?",
+        "rank": 1,
+        "gold": "au_30_queensland_form_17a_pocket_guide_for_ten p[3]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q33",
+        "question": "In Queensland, how much notice is required for a rent increase?",
+        "rank": 1,
+        "gold": "au_30_queensland_form_17a_pocket_guide_for_ten p[3]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q34",
+        "question": "In Queensland, how long does the property manager have to lodge the bond with the RTA?",
+        "rank": 1,
+        "gold": "au_31_managing_general_tenancies_in_queensland p[1]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p1",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q35",
+        "question": "In Queensland, what is the maximum bond, and does it depend on the weekly rent?",
+        "rank": 10,
+        "gold": "au_32_queensland_fact_sheet_general_tenancy_ag p[3]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p5",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q36",
+        "question": "In Queensland, how often must tenants test and clean smoke alarms?",
+        "rank": 1,
+        "gold": "au_31_managing_general_tenancies_in_queensland p[3]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q37",
+        "question": "In Victoria, how much notice must a rental provider give before a rent increase?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[23]",
+        "top1": "au_33_victoria_renters_guide p23",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q38",
+        "question": "In Victoria, how long do renters have to ask for a rent assessment after a rent increase notice?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[24]",
+        "top1": "au_33_victoria_renters_guide p24",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q39",
+        "question": "In Victoria, how much rent in advance can I be asked to pay if rent is paid weekly?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[22]",
+        "top1": "au_33_victoria_renters_guide p22",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q40",
+        "question": "In New Zealand, how much notice must a landlord give for a rent increase, and how often can rent rise?",
+        "rank": 4,
+        "gold": "nz_34_residential_tenancy_agreement p[2]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q41",
+        "question": "In New Zealand, what is the maximum pet bond?",
+        "rank": 2,
+        "gold": "nz_34_residential_tenancy_agreement p[2]",
+        "top1": "nz_37_your_guide_to_good_renting p17",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q42",
+        "question": "In New Zealand, how much notice does a landlord need to inspect the property?",
+        "rank": 1,
+        "gold": "nz_34_residential_tenancy_agreement p[3]",
+        "top1": "nz_37_your_guide_to_good_renting p13",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q43",
+        "question": "In New Zealand, how long does a landlord have to answer a tenant's request to keep a pet?",
+        "rank": 3,
+        "gold": "nz_37_your_guide_to_good_renting p[16]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p8",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q44",
+        "question": "In New Zealand, how much notice ends a flat or house sharing agreement?",
+        "rank": 2,
+        "gold": "nz_35_flat_house_sharing_agreement p[1]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p15",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q45",
+        "question": "In a New Zealand boarding house, how much notice must the landlord give for new house rules?",
+        "rank": 1,
+        "gold": "nz_36_boarding_house_tenancy_agreement p[2]",
+        "top1": "nz_36_boarding_house_tenancy_agreement p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q46",
+        "question": "In New Zealand, what counts as a short fixed-term tenancy?",
+        "rank": 4,
+        "gold": "nz_37_your_guide_to_good_renting p[9]",
+        "top1": "nz_34_residential_tenancy_agreement p7",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q47",
+        "question": "Under the New Zealand healthy homes standards, how big must openable windows be in a living room or bedroom?",
+        "rank": 1,
+        "gold": "nz_38_healthy_homes_standards_compliance_state p[12]",
+        "top1": "nz_38_healthy_homes_standards_compliance_state p12",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q48",
+        "question": "In New Zealand, what is the fine for installing or repairing foil insulation in a home with electrics?",
+        "rank": 1,
+        "gold": "nz_38_healthy_homes_standards_compliance_state p[8]",
+        "top1": "nz_38_healthy_homes_standards_compliance_state p8",
+        "top1_same_doc": true
+      }
+    ],
+    "hybrid+region": [
+      {
+        "id": "q01",
+        "question": "In England, what is the largest tenancy deposit a landlord can ask for when the yearly rent is under \u00a350,000?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[4]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q02",
+        "question": "In England, how quickly must a landlord give back a holding deposit?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[5]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q03",
+        "question": "In England, how much can I be charged for adding a person to my tenancy agreement?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[7]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q04",
+        "question": "In England, how late must rent be before the landlord can charge interest on it?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[9]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q05",
+        "question": "In England, what is the highest interest rate a landlord can charge on late rent?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[9]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q06",
+        "question": "In England, what fine can a landlord get for not fixing missing smoke or carbon monoxide alarms after a remedial notice?",
+        "rank": 1,
+        "gold": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p[3, 4]",
+        "top1": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q07",
+        "question": "In England, is the smoke alarm penalty charged per landlord or per breach?",
+        "rank": 1,
+        "gold": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p[4]",
+        "top1": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q08",
+        "question": "Under the Renters' Rights Act in England, how much notice must a landlord give for a rent increase, and which form do they use?",
+        "rank": 1,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[4]",
+        "top1": "uk_02_renters_rights_act_overview_for_tenants p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q09",
+        "question": "Under the Renters' Rights Act in England, how much notice does a tenant need to give to end a periodic tenancy?",
+        "rank": 3,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[5]",
+        "top1": "uk_05_written_information_that_must_be_given_t p4",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q10",
+        "question": "Under the Renters' Rights Act in England, can a landlord evict me to sell the house in the first year of my tenancy?",
+        "rank": 1,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[6]",
+        "top1": "uk_03_renters_rights_act_an_overview_for_landl p6",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q11",
+        "question": "Under the Renters' Rights Act in England, how many months of rent arrears make eviction mandatory?",
+        "rank": 1,
+        "gold": "uk_03_renters_rights_act_an_overview_for_landl p[7]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q12",
+        "question": "Under the Renters' Rights Act in England, what is the maximum rent repayment order a landlord can be made to pay?",
+        "rank": 3,
+        "gold": "uk_03_renters_rights_act_an_overview_for_landl p[9]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p15",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q13",
+        "question": "In England, after a landlord evicts tenants because they want to sell, how long until they can re-let the property?",
+        "rank": 1,
+        "gold": "uk_01_guide_to_the_renters_rights_act p[5]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q14",
+        "question": "In England, above what cost per leaseholder must a landlord consult leaseholders before major works?",
+        "rank": 1,
+        "gold": "uk_10_how_to_lease p[7, 8]",
+        "top1": "uk_10_how_to_lease p8",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q15",
+        "question": "In England, how many years does a statutory lease extension add for a flat?",
+        "rank": 1,
+        "gold": "uk_10_how_to_lease p[9]",
+        "top1": "uk_10_how_to_lease p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q16",
+        "question": "In England, how long must I wait after a social landlord's complaints process ends before going to the Housing Ombudsman directly?",
+        "rank": 3,
+        "gold": "uk_10_how_to_lease p[10]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p7",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q17",
+        "question": "In England, why should I worry about buying a leasehold flat with less than 80 years left on the lease?",
+        "rank": 1,
+        "gold": "uk_08_how_to_buy_a_home p[8]",
+        "top1": "uk_08_how_to_buy_a_home p8",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q18",
+        "question": "In England, how long is an Energy Performance Certificate valid when selling a home?",
+        "rank": 1,
+        "gold": "uk_09_how_to_sell_a_home p[4]",
+        "top1": "uk_09_how_to_sell_a_home p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q19",
+        "question": "Under the Right to Buy scheme in England, what is the maximum cash discount now?",
+        "rank": 1,
+        "gold": "uk_11_your_right_to_buy_your_home_a_guide p[5, 13]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q20",
+        "question": "Under the Right to Buy scheme in England, how long do I have to appeal a refusal for an elderly persons' dwelling?",
+        "rank": 1,
+        "gold": "uk_11_your_right_to_buy_your_home_a_guide p[9]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q21",
+        "question": "In the US, how many days do home buyers get to check a pre-1978 house for lead-based paint?",
+        "rank": 1,
+        "gold": "us_20_epa_protect_your_family_from_lead_in_you p[2]",
+        "top1": "us_20_epa_protect_your_family_from_lead_in_you p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q22",
+        "question": "In the US, what is the minimum duration of a radon test when buying a house?",
+        "rank": 1,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[18]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p18",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q23",
+        "question": "In the US, for a short-term radon test, how long must the house be kept closed before the test starts?",
+        "rank": 2,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[24]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p18",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q24",
+        "question": "In the US, at what radon level does EPA recommend fixing the home?",
+        "rank": 1,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[13, 18, 19, 25, 26]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p26",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q25",
+        "question": "In the US, how fast should water-damaged areas be dried to prevent mold?",
+        "rank": 2,
+        "gold": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p[4]",
+        "top1": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p12",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q26",
+        "question": "In the US, what indoor humidity does EPA recommend to limit mold?",
+        "rank": 1,
+        "gold": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p[13]",
+        "top1": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p13",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q27",
+        "question": "Under the US Fair Housing Act, what share of units must have a resident aged 55 or older for the senior housing exemption?",
+        "rank": 1,
+        "gold": "us_23_24_cfr_part_100_fair_housing_act_discrim p[20, 21]",
+        "top1": "us_23_24_cfr_part_100_fair_housing_act_discrim p20",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q28",
+        "question": "Under the US ability-to-repay rule, what is the longest loan term a qualified mortgage can have?",
+        "rank": 1,
+        "gold": "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p[7]",
+        "top1": "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q29",
+        "question": "In New South Wales, what is the maximum rental bond a landlord can ask for?",
+        "rank": 1,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[4]",
+        "top1": "au_28_nsw_residential_tenancy_agreement_septem p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q30",
+        "question": "In New South Wales, how much written notice is needed before a rent increase?",
+        "rank": 1,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[7]",
+        "top1": "au_28_nsw_residential_tenancy_agreement_septem p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q31",
+        "question": "In New South Wales, how much notice must a tenant get before the property is shown to buyers?",
+        "rank": 2,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[11]",
+        "top1": "au_28_nsw_residential_tenancy_agreement_septem p18",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q32",
+        "question": "In Queensland, how often can rent be increased?",
+        "rank": 1,
+        "gold": "au_30_queensland_form_17a_pocket_guide_for_ten p[3]",
+        "top1": "au_29_queensland_form_18a_general_tenancy_agre p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q33",
+        "question": "In Queensland, how much notice is required for a rent increase?",
+        "rank": 1,
+        "gold": "au_30_queensland_form_17a_pocket_guide_for_ten p[3]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q34",
+        "question": "In Queensland, how long does the property manager have to lodge the bond with the RTA?",
+        "rank": 1,
+        "gold": "au_31_managing_general_tenancies_in_queensland p[1]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p1",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q35",
+        "question": "In Queensland, what is the maximum bond, and does it depend on the weekly rent?",
+        "rank": 3,
+        "gold": "au_32_queensland_fact_sheet_general_tenancy_ag p[3]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p5",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q36",
+        "question": "In Queensland, how often must tenants test and clean smoke alarms?",
+        "rank": 1,
+        "gold": "au_31_managing_general_tenancies_in_queensland p[3]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q37",
+        "question": "In Victoria, how much notice must a rental provider give before a rent increase?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[23]",
+        "top1": "au_33_victoria_renters_guide p23",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q38",
+        "question": "In Victoria, how long do renters have to ask for a rent assessment after a rent increase notice?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[24]",
+        "top1": "au_33_victoria_renters_guide p24",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q39",
+        "question": "In Victoria, how much rent in advance can I be asked to pay if rent is paid weekly?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[22]",
+        "top1": "au_33_victoria_renters_guide p22",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q40",
+        "question": "In New Zealand, how much notice must a landlord give for a rent increase, and how often can rent rise?",
+        "rank": 2,
+        "gold": "nz_34_residential_tenancy_agreement p[2]",
+        "top1": "nz_36_boarding_house_tenancy_agreement p2",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q41",
+        "question": "In New Zealand, what is the maximum pet bond?",
+        "rank": 1,
+        "gold": "nz_34_residential_tenancy_agreement p[2]",
+        "top1": "nz_37_your_guide_to_good_renting p16",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q42",
+        "question": "In New Zealand, how much notice does a landlord need to inspect the property?",
+        "rank": 5,
+        "gold": "nz_34_residential_tenancy_agreement p[3]",
+        "top1": "nz_36_boarding_house_tenancy_agreement p2",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q43",
+        "question": "In New Zealand, how long does a landlord have to answer a tenant's request to keep a pet?",
+        "rank": 1,
+        "gold": "nz_37_your_guide_to_good_renting p[16]",
+        "top1": "nz_37_your_guide_to_good_renting p16",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q44",
+        "question": "In New Zealand, how much notice ends a flat or house sharing agreement?",
+        "rank": 1,
+        "gold": "nz_35_flat_house_sharing_agreement p[1]",
+        "top1": "nz_35_flat_house_sharing_agreement p1",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q45",
+        "question": "In a New Zealand boarding house, how much notice must the landlord give for new house rules?",
+        "rank": 1,
+        "gold": "nz_36_boarding_house_tenancy_agreement p[2]",
+        "top1": "nz_36_boarding_house_tenancy_agreement p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q46",
+        "question": "In New Zealand, what counts as a short fixed-term tenancy?",
+        "rank": 2,
+        "gold": "nz_37_your_guide_to_good_renting p[9]",
+        "top1": "nz_34_residential_tenancy_agreement p7",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q47",
+        "question": "Under the New Zealand healthy homes standards, how big must openable windows be in a living room or bedroom?",
+        "rank": 1,
+        "gold": "nz_38_healthy_homes_standards_compliance_state p[12]",
+        "top1": "nz_38_healthy_homes_standards_compliance_state p12",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q48",
+        "question": "In New Zealand, what is the fine for installing or repairing foil insulation in a home with electrics?",
+        "rank": 1,
+        "gold": "nz_38_healthy_homes_standards_compliance_state p[8]",
+        "top1": "nz_38_healthy_homes_standards_compliance_state p8",
+        "top1_same_doc": true
+      }
+    ],
+    "hybrid+region+rerank": [
+      {
+        "id": "q01",
+        "question": "In England, what is the largest tenancy deposit a landlord can ask for when the yearly rent is under \u00a350,000?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[4]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q02",
+        "question": "In England, how quickly must a landlord give back a holding deposit?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[5]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q03",
+        "question": "In England, how much can I be charged for adding a person to my tenancy agreement?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[7]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q04",
+        "question": "In England, how late must rent be before the landlord can charge interest on it?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[9]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q05",
+        "question": "In England, what is the highest interest rate a landlord can charge on late rent?",
+        "rank": 1,
+        "gold": "uk_06_tenant_fees_act_2019_guidance_for_tenant p[9]",
+        "top1": "uk_06_tenant_fees_act_2019_guidance_for_tenant p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q06",
+        "question": "In England, what fine can a landlord get for not fixing missing smoke or carbon monoxide alarms after a remedial notice?",
+        "rank": 1,
+        "gold": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p[3, 4]",
+        "top1": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q07",
+        "question": "In England, is the smoke alarm penalty charged per landlord or per breach?",
+        "rank": 1,
+        "gold": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p[4]",
+        "top1": "uk_07_smoke_and_carbon_monoxide_alarm_regulati p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q08",
+        "question": "Under the Renters' Rights Act in England, how much notice must a landlord give for a rent increase, and which form do they use?",
+        "rank": 2,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[4]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p5",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q09",
+        "question": "Under the Renters' Rights Act in England, how much notice does a tenant need to give to end a periodic tenancy?",
+        "rank": 2,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[5]",
+        "top1": "uk_05_written_information_that_must_be_given_t p4",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q10",
+        "question": "Under the Renters' Rights Act in England, can a landlord evict me to sell the house in the first year of my tenancy?",
+        "rank": 1,
+        "gold": "uk_02_renters_rights_act_overview_for_tenants p[6]",
+        "top1": "uk_04_the_renters_rights_act_information_sheet p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q11",
+        "question": "Under the Renters' Rights Act in England, how many months of rent arrears make eviction mandatory?",
+        "rank": 1,
+        "gold": "uk_03_renters_rights_act_an_overview_for_landl p[7]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q12",
+        "question": "Under the Renters' Rights Act in England, what is the maximum rent repayment order a landlord can be made to pay?",
+        "rank": 2,
+        "gold": "uk_03_renters_rights_act_an_overview_for_landl p[9]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p15",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q13",
+        "question": "In England, after a landlord evicts tenants because they want to sell, how long until they can re-let the property?",
+        "rank": 1,
+        "gold": "uk_01_guide_to_the_renters_rights_act p[5]",
+        "top1": "uk_01_guide_to_the_renters_rights_act p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q14",
+        "question": "In England, above what cost per leaseholder must a landlord consult leaseholders before major works?",
+        "rank": 1,
+        "gold": "uk_10_how_to_lease p[7, 8]",
+        "top1": "uk_10_how_to_lease p8",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q15",
+        "question": "In England, how many years does a statutory lease extension add for a flat?",
+        "rank": 1,
+        "gold": "uk_10_how_to_lease p[9]",
+        "top1": "uk_10_how_to_lease p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q16",
+        "question": "In England, how long must I wait after a social landlord's complaints process ends before going to the Housing Ombudsman directly?",
+        "rank": 2,
+        "gold": "uk_10_how_to_lease p[10]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p30",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q17",
+        "question": "In England, why should I worry about buying a leasehold flat with less than 80 years left on the lease?",
+        "rank": 1,
+        "gold": "uk_08_how_to_buy_a_home p[8]",
+        "top1": "uk_08_how_to_buy_a_home p8",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q18",
+        "question": "In England, how long is an Energy Performance Certificate valid when selling a home?",
+        "rank": 1,
+        "gold": "uk_09_how_to_sell_a_home p[4]",
+        "top1": "uk_09_how_to_sell_a_home p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q19",
+        "question": "Under the Right to Buy scheme in England, what is the maximum cash discount now?",
+        "rank": 1,
+        "gold": "uk_11_your_right_to_buy_your_home_a_guide p[5, 13]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p5",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q20",
+        "question": "Under the Right to Buy scheme in England, how long do I have to appeal a refusal for an elderly persons' dwelling?",
+        "rank": 1,
+        "gold": "uk_11_your_right_to_buy_your_home_a_guide p[9]",
+        "top1": "uk_11_your_right_to_buy_your_home_a_guide p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q21",
+        "question": "In the US, how many days do home buyers get to check a pre-1978 house for lead-based paint?",
+        "rank": 1,
+        "gold": "us_20_epa_protect_your_family_from_lead_in_you p[2]",
+        "top1": "us_20_epa_protect_your_family_from_lead_in_you p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q22",
+        "question": "In the US, what is the minimum duration of a radon test when buying a house?",
+        "rank": 1,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[18]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p18",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q23",
+        "question": "In the US, for a short-term radon test, how long must the house be kept closed before the test starts?",
+        "rank": 2,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[24]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p20",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q24",
+        "question": "In the US, at what radon level does EPA recommend fixing the home?",
+        "rank": 2,
+        "gold": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p[13, 18, 19, 25, 26]",
+        "top1": "us_21_epa_home_buyer_s_and_seller_s_guide_to_r p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q25",
+        "question": "In the US, how fast should water-damaged areas be dried to prevent mold?",
+        "rank": 2,
+        "gold": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p[4]",
+        "top1": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p12",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q26",
+        "question": "In the US, what indoor humidity does EPA recommend to limit mold?",
+        "rank": 10,
+        "gold": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p[13]",
+        "top1": "us_22_epa_a_brief_guide_to_mold_moisture_and_y p19",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q27",
+        "question": "Under the US Fair Housing Act, what share of units must have a resident aged 55 or older for the senior housing exemption?",
+        "rank": 1,
+        "gold": "us_23_24_cfr_part_100_fair_housing_act_discrim p[20, 21]",
+        "top1": "us_23_24_cfr_part_100_fair_housing_act_discrim p20",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q28",
+        "question": "Under the US ability-to-repay rule, what is the longest loan term a qualified mortgage can have?",
+        "rank": 1,
+        "gold": "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p[7]",
+        "top1": "us_24_12_cfr_1026_43_ability_to_repay_rule_202 p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q29",
+        "question": "In New South Wales, what is the maximum rental bond a landlord can ask for?",
+        "rank": 1,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[4]",
+        "top1": "au_28_nsw_residential_tenancy_agreement_septem p4",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q30",
+        "question": "In New South Wales, how much written notice is needed before a rent increase?",
+        "rank": 1,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[7]",
+        "top1": "au_28_nsw_residential_tenancy_agreement_septem p7",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q31",
+        "question": "In New South Wales, how much notice must a tenant get before the property is shown to buyers?",
+        "rank": 1,
+        "gold": "au_28_nsw_residential_tenancy_agreement_septem p[11]",
+        "top1": "au_28_nsw_residential_tenancy_agreement_septem p11",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q32",
+        "question": "In Queensland, how often can rent be increased?",
+        "rank": 1,
+        "gold": "au_30_queensland_form_17a_pocket_guide_for_ten p[3]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q33",
+        "question": "In Queensland, how much notice is required for a rent increase?",
+        "rank": 1,
+        "gold": "au_30_queensland_form_17a_pocket_guide_for_ten p[3]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q34",
+        "question": "In Queensland, how long does the property manager have to lodge the bond with the RTA?",
+        "rank": 2,
+        "gold": "au_31_managing_general_tenancies_in_queensland p[1]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p21",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q35",
+        "question": "In Queensland, what is the maximum bond, and does it depend on the weekly rent?",
+        "rank": 4,
+        "gold": "au_32_queensland_fact_sheet_general_tenancy_ag p[3]",
+        "top1": "au_30_queensland_form_17a_pocket_guide_for_ten p2",
+        "top1_same_doc": false
+      },
+      {
+        "id": "q36",
+        "question": "In Queensland, how often must tenants test and clean smoke alarms?",
+        "rank": 1,
+        "gold": "au_31_managing_general_tenancies_in_queensland p[3]",
+        "top1": "au_31_managing_general_tenancies_in_queensland p3",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q37",
+        "question": "In Victoria, how much notice must a rental provider give before a rent increase?",
+        "rank": 2,
+        "gold": "au_33_victoria_renters_guide p[23]",
+        "top1": "au_33_victoria_renters_guide p24",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q38",
+        "question": "In Victoria, how long do renters have to ask for a rent assessment after a rent increase notice?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[24]",
+        "top1": "au_33_victoria_renters_guide p24",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q39",
+        "question": "In Victoria, how much rent in advance can I be asked to pay if rent is paid weekly?",
+        "rank": 1,
+        "gold": "au_33_victoria_renters_guide p[22]",
+        "top1": "au_33_victoria_renters_guide p22",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q40",
+        "question": "In New Zealand, how much notice must a landlord give for a rent increase, and how often can rent rise?",
+        "rank": 1,
+        "gold": "nz_34_residential_tenancy_agreement p[2]",
+        "top1": "nz_34_residential_tenancy_agreement p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q41",
+        "question": "In New Zealand, what is the maximum pet bond?",
+        "rank": 2,
+        "gold": "nz_34_residential_tenancy_agreement p[2]",
+        "top1": "nz_37_your_guide_to_good_renting p17",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q42",
+        "question": "In New Zealand, how much notice does a landlord need to inspect the property?",
+        "rank": 1,
+        "gold": "nz_34_residential_tenancy_agreement p[3]",
+        "top1": "nz_37_your_guide_to_good_renting p13",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q43",
+        "question": "In New Zealand, how long does a landlord have to answer a tenant's request to keep a pet?",
+        "rank": 1,
+        "gold": "nz_37_your_guide_to_good_renting p[16]",
+        "top1": "nz_37_your_guide_to_good_renting p16",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q44",
+        "question": "In New Zealand, how much notice ends a flat or house sharing agreement?",
+        "rank": 1,
+        "gold": "nz_35_flat_house_sharing_agreement p[1]",
+        "top1": "nz_35_flat_house_sharing_agreement p1",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q45",
+        "question": "In a New Zealand boarding house, how much notice must the landlord give for new house rules?",
+        "rank": 1,
+        "gold": "nz_36_boarding_house_tenancy_agreement p[2]",
+        "top1": "nz_36_boarding_house_tenancy_agreement p2",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q46",
+        "question": "In New Zealand, what counts as a short fixed-term tenancy?",
+        "rank": 1,
+        "gold": "nz_37_your_guide_to_good_renting p[9]",
+        "top1": "nz_37_your_guide_to_good_renting p9",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q47",
+        "question": "Under the New Zealand healthy homes standards, how big must openable windows be in a living room or bedroom?",
+        "rank": 1,
+        "gold": "nz_38_healthy_homes_standards_compliance_state p[12]",
+        "top1": "nz_38_healthy_homes_standards_compliance_state p12",
+        "top1_same_doc": true
+      },
+      {
+        "id": "q48",
+        "question": "In New Zealand, what is the fine for installing or repairing foil insulation in a home with electrics?",
+        "rank": 1,
+        "gold": "nz_38_healthy_homes_standards_compliance_state p[8]",
+        "top1": "nz_38_healthy_homes_standards_compliance_state p8",
+        "top1_same_doc": true
+      }
+    ]
+  }
+}

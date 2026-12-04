@@ -1,0 +1,4 @@
+label,retrieval,k,model,answerable,correct,over_refusal,gold_in_context,cited_gold,numbers_grounded,unanswerable,refused_unanswerable,s_per_question,manual_correct,judge_agreement,judge_false_pass,judge_false_fail
+dense-k4,dense,4,llama3.2:3b,48,0.583,0.0,0.896,0.792,0.875,6,0.833,6.2,0.875,0.708,0,14
+hybrid-region-k4,hybrid+region,4,llama3.2:3b,48,0.688,0.0,1.0,0.917,0.958,6,0.833,7.0,0.938,0.75,0,12
+hybrid-region-k8,hybrid+region,8,llama3.2:3b,48,0.771,0.0,1.0,0.958,0.979,6,0.833,10.2,0.958,0.812,0,9

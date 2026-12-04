@@ -3,15 +3,16 @@
 Retrieval-augmented generation over real-estate documents with Qdrant: document upload,
 answers with citations, and retrieval/answer evaluation.
 
-Status: working API (upload, list, delete, ask with cited answers), tested end to end on a
-real corpus document. Retrieval baseline measured on a 48-question eval set over 27
-documents (below). Improvements: Week 3 Day 4.
+Status: working API (upload, list, delete, ask with cited answers). Measured on a
+48-question eval set over 27 documents: hybrid search + a jurisdiction filter raised
+retrieval hit@5 from 0.90 to 1.00 and manually checked answer accuracy from 87.5% to 93.8%
+(below). Next: Docker Compose + hardening (Week 3 Day 5).
 
 ## API
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/documents` | Multipart upload (`file`, optional `doc_id`): .pdf/.txt/.md → chunks → Qdrant. Re-upload replaces. 415 bad type, 413 > 20 MB |
+| `POST` | `/documents` | Multipart upload (`file`, optional `doc_id`, optional `region` like `uk`, `nz`, `au-nsw`): .pdf/.html/.txt/.md → chunks → Qdrant. Re-upload replaces. 415 bad type, 413 > 20 MB |
 | `GET` | `/documents` | `[{doc_id, chunks}]` |
 | `DELETE` | `/documents/{doc_id}` | 204, or 404 if unknown |
 | `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}]}`; 409 if no documents |
@@ -19,6 +20,11 @@ documents (below). Improvements: Week 3 Day 4.
 
 LLM/embedding backend errors map like in `01-ollama-api`: 503 unreachable, 504 timeout,
 502 bad response.
+
+Retrieval is set with `RETRIEVAL` (default `hybrid+region`): `dense` | `bm25` | `hybrid`,
+plus `+region` (search only the documents of the place named in the question; documents
+uploaded without a region always match) and `+rerank` (cross-encoder, needs
+`pip install -e ".[rerank]"`, ~80 MB model download on first start).
 
 ```bash
 uvicorn app.main:app --port 8001          # Qdrant on disk in ./qdrant_data (git-ignored)
@@ -42,12 +48,20 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `app/ingest.py` | Pipeline: file → pages → chunks → vectors → Qdrant |
 | `app/answer.py` | Numbered sources → prompt → llama3.2:3b → answer with `[n]` citations |
 | `app/main.py` | FastAPI app (endpoints above) |
+| `app/retrieval.py` | `Retriever`: question → chunks for every option (dense / bm25 / hybrid with RRF, region filter, rerank). Used by the API and the eval scripts |
+| `app/bm25.py` | In-memory BM25 keyword index over chunk texts |
+| `app/regions.py` | Place names in a question → allowed regions (rules, no model) |
+| `app/rerank.py` | Cross-encoder reranker (`ms-marco-MiniLM-L-6-v2` via fastembed, CPU) |
 | `app/embeddings.py` | Texts → vectors via Ollama `/api/embed` (default `nomic-embed-text`), batched |
 | `scripts/embed_demo.py` | Cosine similarity of a few sentences, English vs Turkish |
 | `scripts/qdrant_demo.py` | 20 sentences → Qdrant → nearest neighbours for 4 questions |
 | `scripts/ingest_file.py` | Ingest local PDFs, print top-k chunks for questions (`-q`), `--answer` for a cited answer |
 | `scripts/download_corpus.py` | Download the documents listed in `../CORPUS.md` into `data/raw/` (git-ignored) + `manifest.json` |
-| `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set → hit@k, MRR → `results/` |
+| `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set for each retrieval config → hit@k, MRR → `results/retrieval*.{csv,json}` |
+| `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, number grounding → `results/answers*.{csv,json}` |
+| `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
+| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + manual review, no new LLM calls |
+| `data/eval/manual_review.json` | Manual correctness review of every saved answer (the wrong ones, with reasons) |
 | `data/eval/questions.jsonl` | Eval set: 48 answerable + 6 unanswerable questions with gold document + pages |
 
 ## Run
@@ -58,7 +72,7 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ollama pull nomic-embed-text
 python scripts/qdrant_demo.py      # Qdrant in-process, no Docker needed
-pytest && ruff check .            # 37 tests, no Ollama needed (fake embedder, mocked LLM)
+pytest && ruff check .            # 59 tests, no Ollama needed (fake embedder, mocked LLM)
 ```
 
 `QDRANT_URL=http://localhost:6333` uses a Qdrant server instead of the in-process store.
@@ -68,7 +82,8 @@ pytest && ruff check .            # 37 tests, no Ollama needed (fake embedder, m
 
 ```bash
 python scripts/download_corpus.py                      # 27 of 38 documents download (see below)
-python scripts/eval_retrieval.py --label baseline      # ~2 min on the laptop
+python scripts/eval_retrieval.py --label main          # 12 retrieval configs, ~3 min
+python scripts/eval_answers.py --label hybrid-region-k4 --retrieval hybrid+region  # ~8 min
 ```
 
 **Eval set** (`data/eval/questions.jsonl`): 48 answerable questions written by hand from
@@ -86,25 +101,123 @@ results; MRR averages 1/rank of the first gold chunk (0 if not in the top 10).
 CORPUS.md did not download: CFPB/HUD block scripts (403, need a browser), 3 FTC pages
 moved (404), the Scottish link returns a web page instead of the PDF.
 
+### Baseline (Day 3)
+
 | Run | Embeddings | Chunk | hit@1 | hit@3 | hit@5 | hit@10 | MRR |
 |---|---|---|---|---|---|---|---|
-| baseline | nomic-embed-text | 200 / 40 | 0.604 | 0.812 | 0.896 | 0.958 | 0.726 |
+| baseline (dense) | nomic-embed-text | 200 / 40 | 0.604 | 0.812 | 0.896 | 0.958 | 0.726 |
 
 Baseline findings:
 
-- With the default `k=4` for `/ask`, about 85-90% of questions get a gold chunk into the
-  prompt; 2 of 48 (NSW rent increase notice, NSW notice before showing buyers) never reach
-  the top 10.
 - **Wrong jurisdiction is the main failure.** In 7 of 48 questions (15%) the top result
   comes from another country or state: NSW → Victoria (2), Queensland → Victoria / England,
   New Zealand → Queensland (2), England → Queensland. The embedding captures "rent increase
   notice" much more strongly than "New South Wales", and the rules differ (60 vs 90 days),
-  so a wrong-jurisdiction chunk is a confident wrong answer. Candidate fixes for Day 4: a
-  jurisdiction metadata filter, hybrid (BM25) search so place names count, a reranker.
+  so a wrong-jurisdiction chunk is a confident wrong answer.
 - Long legal forms rank low: the NSW standard tenancy agreement (10k words of clauses) loses
   to the shorter, plain-language Victoria guide.
 - One gold label was too narrow (the radon "4 pCi/L" rule is on 5 pages, not 1) and was
   fixed before the final baseline: eval sets need checking too.
+
+### Retrieval experiments (Day 4)
+
+Same index (200 / 40 chunks, 1,290 chunks), 12 configs (`results/retrieval_main.json`):
+
+| Retrieval | hit@1 | hit@3 | hit@5 | hit@10 | MRR | ms / query |
+|---|---|---|---|---|---|---|
+| dense (baseline) | 0.604 | 0.812 | 0.896 | 0.958 | 0.726 | 27 |
+| bm25 | 0.583 | 0.833 | 0.896 | 0.917 | 0.707 | 3 |
+| hybrid (RRF) | 0.646 | 0.854 | 0.917 | 0.958 | 0.759 | 32 |
+| dense + region | 0.688 | 0.896 | 0.979 | 1.000 | 0.807 | 42 |
+| bm25 + region | 0.729 | 0.917 | 0.958 | 0.958 | 0.815 | 2 |
+| **hybrid + region** (default) | 0.750 | 0.958 | **1.000** | 1.000 | 0.851 | 41 |
+| dense + rerank | 0.688 | 0.917 | 0.958 | 0.979 | 0.808 | 608 |
+| hybrid + rerank | 0.688 | 0.917 | 0.979 | 1.000 | 0.813 | 1,350 |
+| hybrid + region + rerank | **0.854** | 0.958 | 0.979 | 1.000 | **0.914** | 1,184 |
+
+(`dense`/`bm25` + region + rerank give the same numbers as hybrid + region + rerank: the
+reranker decides the final order.)
+
+Chunk size, with the two best configs (`results/retrieval_size*.json`):
+
+| Chunk (words / overlap) | chunks | dense MRR | hybrid+region MRR | hybrid+region+rerank MRR |
+|---|---|---|---|---|
+| 100 / 20 | 2,404 | 0.730 | 0.858 | 0.906 |
+| 200 / 40 | 1,290 | 0.726 | 0.851 | 0.914 |
+| 300 / 60 | 914 | 0.713 | 0.876 | 0.861 |
+| 400 / 80 | 725 | 0.711 | 0.845 | 0.832 |
+
+Findings:
+
+1. **The region filter is the biggest win** (MRR +0.08 to +0.11 on every mode): it removes
+   exactly the wrong-jurisdiction failure found on Day 3.
+2. **Hybrid helps a little alone, a lot with the filter.** BM25 alone is no better than
+   dense, but the two fail on different questions, so RRF beats both. With the filter,
+   every gold page is in the top 5.
+3. **The reranker moves the right chunk to rank 1** (hit@1 0.75 → 0.85) but costs ~1.1 s
+   per query on the laptop CPU, 30× the rest of retrieval.
+4. **Chunk size does not matter much here**: differences are 1-2 questions out of 48
+   (each question = 0.02), i.e. noise. 200 words stays. Large chunks hurt the reranker
+   (MiniLM truncates long inputs).
+5. **Default = `hybrid+region`**: `/ask` gives the model 4 chunks, so "in the top 4" matters
+   more than "first", and it is 30× cheaper than reranking. Rerank stays one env var away.
+
+**Limitation:** all 48 questions name their jurisdiction, so the region filter is at its
+best here. A question without a place gets no filter (back to `hybrid` numbers); the
+right product answer may be to ask "which country?". A "general" document must be
+uploaded without a region so that it matches every question.
+
+### Answer quality (Day 4)
+
+Full pipeline (retrieve → llama3.2:3b → cited answer) on all 54 questions
+(`results/answers*.json`). Every answer was also read and checked by hand
+(`data/eval/manual_review.json`).
+
+| | dense, k=4 | hybrid+region, k=4 | hybrid+region, k=8 |
+|---|---|---|---|
+| **Correct (manual review)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
+| Correct (LLM judge) | 58.3% | 68.8% | 77.1% |
+| Gold page in the prompt | 89.6% | 100% | 100% |
+| Cited a gold page | 79.2% | 91.7% | 95.8% |
+| Numbers grounded in cited sources | 87.5% | 95.8% | 97.9% |
+| Unanswerable → "I don't know" | 5/6 | 5/6 | 5/6 |
+| Over-refusal (answerable → "I don't know") | 0% | 0% | 0% |
+| Seconds per question (laptop) | 6.2 | 7.0 | 10.2 |
+
+Findings:
+
+1. **Better retrieval → better answers.** Of the 6 baseline errors, 4 had no gold chunk in
+   the prompt and 1 was the wrong-jurisdiction case itself (England rent increase answered
+   with Victoria's "90 days" and Victoria's form). `hybrid+region` fixed 4 of the 6; it also
+   broke one that was right before (q10, see below), so the net gain is +3.
+2. **The remaining errors are generation errors**: the right page was in the prompt but the
+   3B model took the wrong clause (NSW: "2 days for prospective tenants" instead of "48
+   hours for buyers") or wandered (England: section 21 / students instead of "not in the
+   first 12 months"). A bigger model, not better retrieval, is the next lever.
+3. **k=8 vs k=4**: +1 question correct, +46% latency (longer prompt → slower prefill on the
+   laptop), and on the stamp duty question (unanswerable) it invented "12%, £240,000"
+   instead of a vague answer. More context is not free.
+4. **One hallucination survives everywhere**: "stamp duty on a £2 million second home"
+   gets an invented answer in all three runs. The corpus mentions stamp duty, so the
+   model treats a related chunk as permission to answer. Candidate fix: a retrieval score
+   threshold or a stricter "the source must state it" rule, tested against over-refusal.
+
+**Can a 3B model be the judge?** (`scripts/judge_calibration.py`)
+
+- **With a reference answer: usable but strict.** 7/8 on hand-labelled pairs. On the real
+  runs it agreed with the manual review 71-81% of the time, never passed a wrong answer
+  (0 false passes) but failed 9-14 correct ones (e.g. "within 10 days" vs gold "Within 10
+  days" with extra wording). It underestimates accuracy by ~20-30 points but ranks the
+  three runs in the same order as the manual review.
+- **Faithfulness without a reference: unusable.** Asked three different ways ("supported?",
+  "same thing?", "anything not in the source?"), it gave the same verdict to all 6 pairs
+  (3/6 = always-negative). So faithfulness is checked with a rule instead: every number in
+  the answer must appear in the cited chunks. It caught one real invented number (NSW "24
+  hours") and several right-number-wrong-citation cases; it is blind to wrong claims
+  without numbers and flags law names like "Act 2019".
+- Lesson: grading *against a reference* is a much easier task than judging *faithfulness*,
+  and a small judge must be calibrated before its numbers mean anything. A larger judge
+  model (on the GPU day) is the fix; the manual review stays the ground truth here.
 
 ## Findings so far
 

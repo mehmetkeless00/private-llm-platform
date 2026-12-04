@@ -24,6 +24,7 @@ def ingest(
     store: ChunkStore,
     size: int = DEFAULT_SIZE,
     overlap: int = DEFAULT_OVERLAP,
+    region: str | None = None,
 ) -> IngestResult:
     pages = read_pages(filename, data)
     chunks = chunk_pages(doc_id, pages, size=size, overlap=overlap)
@@ -31,7 +32,7 @@ def ingest(
     store.ensure_collection(embedder.dim)
     store.delete_document(doc_id)  # re-upload replaces the old version
     if chunks:
-        store.upsert(chunks, vectors)
+        store.upsert(chunks, vectors, region=region)
     return IngestResult(
         doc_id=doc_id,
         pages=len(pages),

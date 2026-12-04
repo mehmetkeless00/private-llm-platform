@@ -310,3 +310,39 @@ temperature 0, num_ctx 4096) → answer with `[n]` citations; invalid numbers ar
 - Long legal forms (NSW standard agreement) lose to short plain-language guides.
 - My first gold label for the radon question was too narrow (fact on 5 pages, marked 1):
   the eval set itself needs review; a "miss" can be a labelling bug.
+
+## 2026-12-04 — Week 3, Day 4: improve retrieval, measure answers
+New: `app/retrieval.py` (one `Retriever` for API + evals), BM25 (`app/bm25.py`, pure
+Python), RRF fusion, jurisdiction filter from place names (`app/regions.py`), cross-encoder
+reranker (`app/rerank.py`, MiniLM via fastembed/ONNX, no PyTorch). Upload takes `region`.
+
+| Retrieval (200/40) | hit@1 | hit@5 | MRR | ms/q |
+|---|---|---|---|---|
+| dense (baseline) | 0.604 | 0.896 | 0.726 | 27 |
+| hybrid | 0.646 | 0.917 | 0.759 | 32 |
+| hybrid + region (**default**) | 0.750 | 1.000 | 0.851 | 41 |
+| hybrid + region + rerank | 0.854 | 0.979 | 0.914 | 1,184 |
+
+| Answers (llama3.2:3b) | dense k=4 | hybrid+region k=4 | hybrid+region k=8 |
+|---|---|---|---|
+| correct (manual) | 87.5% | 93.8% | 95.8% |
+| correct (3B judge) | 58.3% | 68.8% | 77.1% |
+| gold page in prompt | 89.6% | 100% | 100% |
+| s / question | 6.2 | 7.0 | 10.2 |
+
+**Learned:**
+- Fix the failure you measured: the region filter targets the Day 3 "wrong jurisdiction"
+  errors and is the biggest win. But my questions all name a place → best case for it.
+- Hybrid: BM25 alone ≈ dense, but they miss different questions, so RRF beats both.
+- Reranker = best hit@1, but 30× slower on CPU. `/ask` uses k=4, so top-4 matters more
+  than top-1 → default without rerank. Chunk size 100-400: differences are noise (n=48).
+- After better retrieval the remaining errors are generation errors (right page, wrong
+  clause). Next lever = bigger model, not more retrieval tricks.
+- k=8: +1 correct, +46% latency, and a more confident hallucination ("12%, £240,000").
+- **3B judge**: with a reference it is strict but never passes a wrong answer (0 false
+  passes, 9-14 false fails); for faithfulness it gives the same verdict to everything.
+  Calibrate a judge before trusting it; reference-based grading is the easier task.
+- My number-grounding check had a bug (counted "page 5" from source labels as claims) and
+  the rescore script had another (one chunk per page). Metrics need tests and spot checks.
+- RAM: the laptop froze when a 2nd VS Code + Claude window ran next to Ollama (swap 11.7 of
+  12 GB). One heavy thing at a time on 8 GB.
