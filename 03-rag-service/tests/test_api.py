@@ -151,3 +151,17 @@ def test_config_from_env_rejects_unknown_mode(monkeypatch):
 
 def test_live_answers_without_store(client):
     assert client.get("/live").json() == {"status": "ok"}
+
+
+@respx.mock
+def test_metrics_time_both_ask_stages(client):
+    upload(client)
+    respx.post(CHAT_URL).mock(
+        return_value=httpx.Response(200, json={"message": {"content": "Once per year [1]."}})
+    )
+    client.post("/ask", json={"question": "How often can rent rise?", "k": 2})
+    text = client.get("/metrics").text
+    assert 'rag_stage_duration_seconds_count{stage="retrieval"}' in text
+    assert 'rag_stage_duration_seconds_count{stage="generation"}' in text
+    # route template, not the raw path, as label value
+    assert 'http_requests_total{method="POST",route="/ask",status="200"}' in text

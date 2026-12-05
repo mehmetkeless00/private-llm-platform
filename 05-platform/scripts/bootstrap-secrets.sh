@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Secrets that must never be in git, created once per cluster with random values.
+# Idempotent: existing Secrets are left alone.
+#   bash 05-platform/scripts/bootstrap-secrets.sh
+set -euo pipefail
+export PATH=/opt/homebrew/bin:$PATH
+
+ensure() {  # ensure <namespace> <name> <key=value>...
+  local ns=$1 name=$2; shift 2
+  kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  if kubectl -n "$ns" get secret "$name" >/dev/null 2>&1; then
+    echo "exists: $ns/$name"
+  else
+    kubectl -n "$ns" create secret generic "$name" $(printf -- '--from-literal=%s ' "$@") >/dev/null
+    echo "created: $ns/$name"
+  fi
+}
+
+ensure llm ollama-api-keys "API_KEYS=key-$(openssl rand -hex 16)"
+ensure monitoring grafana-admin admin-user=admin "admin-password=$(openssl rand -hex 16)"

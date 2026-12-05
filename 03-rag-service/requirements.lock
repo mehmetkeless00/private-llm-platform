@@ -43,6 +43,8 @@ opentelemetry-api==1.46.1
     # via fastapi
 portalocker==4.4.2
     # via qdrant-client
+prometheus-client==0.26.0
+    # via rag-service (pyproject.toml)
 protobuf==7.36.2
     # via qdrant-client
 pydantic==2.14.4

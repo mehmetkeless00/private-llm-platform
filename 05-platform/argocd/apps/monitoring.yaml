@@ -1,0 +1,87 @@
+# Prometheus + Grafana (+ a single Alertmanager), trimmed for an 8 GB laptop and k3s.
+# Grafana's admin password is NOT here: Secret "grafana-admin" in namespace monitoring,
+# created once by scripts/bootstrap-secrets.sh with a random password.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"   # CRDs (ServiceMonitor, PrometheusRule) before the apps
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 94.5.0
+    helm:
+      releaseName: kps
+      valuesObject:
+        fullnameOverride: kps
+        # k3s runs these inside one binary and does not expose their metrics endpoints:
+        # scraping them would only produce "target down" noise.
+        kubeEtcd: {enabled: false}
+        kubeControllerManager: {enabled: false}
+        kubeScheduler: {enabled: false}
+        kubeProxy: {enabled: false}
+        defaultRules:
+          rules:
+            etcd: false
+            kubeSchedulerAlerting: false
+            kubeSchedulerRecording: false
+            kubeControllerManager: false
+            kubeProxy: false
+        prometheus:
+          prometheusSpec:
+            retention: 2d               # a laptop demo, not long-term storage
+            retentionSize: 1GB
+            scrapeInterval: 15s
+            # pick up ServiceMonitors / rules from every namespace, not only this release's
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources:
+              requests: {cpu: 100m, memory: 256Mi}
+              limits: {memory: 1Gi}
+        alertmanager:
+          alertmanagerSpec:
+            replicas: 1                 # no HA
+            resources:
+              requests: {cpu: 10m, memory: 32Mi}
+              limits: {memory: 128Mi}
+        grafana:
+          admin:
+            existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 384Mi}
+          sidecar:
+            dashboards:
+              enabled: true
+              searchNamespace: ALL      # dashboards ship as ConfigMaps next to the apps
+              label: grafana_dashboard
+          defaultDashboardsEnabled: true
+        prometheusOperator:
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 256Mi}
+        kube-state-metrics:
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+        prometheus-node-exporter:
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true   # the CRDs exceed the 256 KB client-side annotation limit

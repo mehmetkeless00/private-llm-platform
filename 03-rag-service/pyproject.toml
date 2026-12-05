@@ -10,6 +10,7 @@ dependencies = [
     "qdrant-client",
     "pypdf",
     "python-multipart",  # FastAPI file uploads
+    "prometheus-client",
 ]
 
 [project.optional-dependencies]

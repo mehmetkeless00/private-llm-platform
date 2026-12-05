@@ -5,13 +5,15 @@ uvicorn app.main:app --port 8001
 
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import ApiException
@@ -20,6 +22,7 @@ from app import answer as answer_mod
 from app.documents import UnsupportedDocument
 from app.embeddings import Embedder
 from app.ingest import ingest
+from app.metrics import HTTP_LATENCY, HTTP_REQUESTS, RAG_RETRIEVED_CHUNKS, RAG_STAGE_SECONDS
 from app.retrieval import RetrievalConfig, Retriever
 from app.store import ChunkStore
 
@@ -78,6 +81,21 @@ def create_app(
         app.state.chat.close()
 
     app = FastAPI(title="RAG service", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def http_metrics(request: Request, call_next):
+        start = time.perf_counter()
+        response = await call_next(request)
+        # route template ("/documents/{doc_id}"), not the raw path: bounded label values
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        HTTP_REQUESTS.labels(request.method, route, str(response.status_code)).inc()
+        HTTP_LATENCY.labels(route).observe(time.perf_counter() - start)
+        return response
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> PlainTextResponse:
+        # Prometheus scrape endpoint; cluster-internal (no auth, like /health)
+        return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.exception_handler(httpx.HTTPError)
     async def backend_error(request: Request, exc: httpx.HTTPError) -> JSONResponse:
@@ -161,8 +179,11 @@ def create_app(
         store: ChunkStore = request.app.state.store
         if store.count() == 0:
             raise HTTPException(409, "no documents uploaded yet")
-        hits = request.app.state.retriever.search(body.question, k=body.k, doc_id=body.doc_id)
-        return answer_mod.answer(body.question, hits, client=request.app.state.chat)
+        with RAG_STAGE_SECONDS.labels("retrieval").time():
+            hits = request.app.state.retriever.search(body.question, k=body.k, doc_id=body.doc_id)
+        RAG_RETRIEVED_CHUNKS.observe(len(hits))
+        with RAG_STAGE_SECONDS.labels("generation").time():
+            return answer_mod.answer(body.question, hits, client=request.app.state.chat)
 
     return app
 

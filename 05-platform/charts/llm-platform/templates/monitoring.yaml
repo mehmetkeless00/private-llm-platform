@@ -1,0 +1,76 @@
+{{- if .Values.monitoring.enabled }}
+{{- range $name, $app := .Values.apps }}
+{{- if $app.enabled }}
+{{- $ctx := dict "name" $name "root" $ }}
+---
+# Prometheus scrapes /metrics of every pod behind the Service (job/service label = name)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels: {{- include "llm-platform.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "llm-platform.selector" $ctx | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ $.Values.monitoring.scrapeInterval }}
+{{- end }}
+{{- end }}
+{{- if .Values.monitoring.alerts.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: llm-platform
+  labels:
+    app.kubernetes.io/part-of: llm-platform
+spec:
+  groups:
+    - name: llm-platform
+      rules:
+        # Latency of the simple chat endpoint (non-streaming: the whole answer).
+        - alert: ChatLatencyHigh
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(
+              http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",service="ollama-api",route="/chat"}[5m]
+            ))) > {{ .Values.monitoring.alerts.chatP95Seconds }}
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "ollama-api /chat p95 latency above {{ .Values.monitoring.alerts.chatP95Seconds }} s"
+            description: "p95 = {{ "{{" }} $value | humanizeDuration {{ "}}" }}. Model overloaded or Ollama slow; check in-flight requests and tokens/s."
+        - alert: HighErrorRatio
+          expr: |
+            sum by (service) (rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
+              / sum by (service) (rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[5m]))
+              > {{ .Values.monitoring.alerts.errorRatio }}
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ "{{" }} $labels.service {{ "}}" }}: more than {{ mulf .Values.monitoring.alerts.errorRatio 100 }}% of requests fail with 5xx"
+        # The model backend is gone: readiness fails, so no pod is available.
+        - alert: LLMServiceUnavailable
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}",deployment=~"ollama-api|rag-service"} == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ "{{" }} $labels.deployment {{ "}}" }} has no ready pod"
+            description: "Readiness checks Ollama/Qdrant: the backend is likely down (host Ollama stopped?)."
+{{- end }}
+{{- if .Values.monitoring.dashboard }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-platform-dashboard
+  labels:
+    grafana_dashboard: "1"       # the Grafana sidecar loads every ConfigMap with this label
+    app.kubernetes.io/part-of: llm-platform
+data:
+  llm-platform.json: |-
+{{ .Files.Get "files/dashboards/llm-platform.json" | indent 4 }}
+{{- end }}
+{{- end }}
