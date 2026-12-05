@@ -71,6 +71,9 @@ spec:
           LITELLM_TELEMETRY: "False"
           # cost map bundled in the image instead of downloading it from GitHub at start
           LITELLM_LOCAL_MODEL_COST_MAP: "True"
+          # The migration Job owns the schema. Without this the proxy migrates again on
+          # every start: a memory spike that got it OOM-killed in the 4 GB VM.
+          DISABLE_SCHEMA_UPDATE: "true"
 
         proxy_config:
           model_list:
@@ -113,6 +116,10 @@ spec:
           litellm_settings:
             drop_params: true             # silently drop OpenAI params a backend lacks
             callbacks: ["prometheus"]     # /metrics: requests, tokens, spend, latency per key/team/model
+            # /metrics needs a key by default; the ServiceMonitor has none, so Prometheus got
+            # 401. The Service is cluster-internal; production: a NetworkPolicy allowing only
+            # the monitoring namespace, or a scrape key from a Secret.
+            require_auth_for_metrics_endpoint: false
           general_settings:
             master_key: os.environ/PROXY_MASTER_KEY
             # Admin UI off: this gateway is driven through the API and git.
