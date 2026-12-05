@@ -1,0 +1,65 @@
+# The API keys come from the Secret "ollama-api-keys", created by scripts/day1-up.sh with
+# a random key (never committed to git).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama-api
+  namespace: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ollama-api}
+  template:
+    metadata:
+      labels: {app: ollama-api}
+    spec:
+      automountServiceAccountToken: false   # the app never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: ollama-api:dev
+          imagePullPolicy: IfNotPresent      # imported with `k3d image import`, no registry
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: OLLAMA_URL, value: "http://ollama.llm.svc.cluster.local:11434"}  # FQDN, see 10-ollama-external.yaml
+            - {name: MODEL, value: "llama3.2:3b"}
+            - name: API_KEYS
+              valueFrom:
+                secretKeyRef: {name: ollama-api-keys, key: API_KEYS}
+          # liveness: is the process alive (no dependency check -> no restart loops when
+          # Ollama is down); readiness: can it serve (checks Ollama) -> traffic only then.
+          livenessProbe:
+            httpGet: {path: /live, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}   # no CPU limit: throttling hurts latency, requests suffice
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-api
+  namespace: llm
+spec:
+  selector: {app: ollama-api}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

@@ -1,0 +1,10 @@
+# Only requirements.lock and app/ are copied into the image.
+.venv/
+**/__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+results/
+scripts/
+tests/

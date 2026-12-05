@@ -87,6 +87,13 @@ def sse(data: dict, event: str | None = None) -> str:
     return f"{prefix}data: {json.dumps(data)}\n\n"
 
 
+@app.get("/live")
+async def live() -> dict:
+    """Liveness: the process answers. No dependency check, so an Ollama outage makes the
+    pod not-ready (/health) instead of getting it restarted in a loop."""
+    return {"status": "ok"}
+
+
 @app.get("/health")
 async def health(response: Response) -> dict:
     """Readiness check: are we able to reach Ollama?"""

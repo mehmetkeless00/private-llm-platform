@@ -1,4 +1,4 @@
-# Only pyproject.toml and app/ are copied into the image; keep the build context small
+# Only requirements.lock and app/ are copied into the image; keep the build context small
 # and free of local data, secrets and caches.
 .venv/
 **/__pycache__/

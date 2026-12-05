@@ -634,3 +634,20 @@ Numbers (5 listings → only "it runs", not a comparison):
   fp16 3B on a T4 decodes ~37 ms/token (Week 2: FP16 TPOT 36.7 ms) × ~60 answer tokens;
   the LoRA path adds ~60% on a T4. Full eval: 4 × 200 sequential ≈ 30 min.
 - Fine-tuned after only 10 steps: 0 hallucinated pets/state on the 5 listings (base: 5).
+
+## 2026-12-05 — Week 5, Day 1: production images + k3d (while the Kaggle run trains)
+- Images: multi-stage (`/opt/venv` copied into a fresh slim base), UID 10001, pinned
+  `requirements.lock` from `pip-compile` in a Linux container. 248 MB / 380 MB.
+- k3d `llm` on Colima (vz, 4 CPU / 4 GB), Traefik off. Images loaded with `k3d image import`.
+- Pods: non-root, read-only root fs, caps dropped, seccomp, no SA token, memory limits,
+  CPU requests only.
+- New `/live` endpoint in both services: liveness must not check dependencies. Proven on the
+  first deploy: Ollama unreachable → readiness 503 for 6 min, 0 restarts.
+- Two surprises: `host.k3d.internal` does not resolve under Colima (host = 192.168.5.2,
+  wrapped in a selector-less Service + EndpointSlice), and Ollama returns 403 for the Host
+  `ollama:11434` (DNS-rebinding protection; only IPs, localhost, *.local, *.internal) →
+  apps use `ollama.llm.svc.cluster.local`.
+- Memory: pods 170 MiB, k3s node 760 MiB, VM 1.05 / 3.9 GB, macOS 21% free with Ollama
+  (2.9 GB) loaded.
+- Side effect: the compose `model_cache` volume was created for UID 1000; the image now uses
+  10001, so only the optional reranker download would need `docker volume rm rag_model_cache`.

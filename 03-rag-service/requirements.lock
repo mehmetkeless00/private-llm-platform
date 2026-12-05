@@ -1,0 +1,79 @@
+annotated-doc==0.0.7
+    # via fastapi
+annotated-types==0.8.0
+    # via pydantic
+anyio==4.16.0
+    # via
+    #   fastapi
+    #   httpx
+    #   starlette
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+click==8.5.1
+    # via uvicorn
+fastapi==0.165.2
+    # via rag-service (pyproject.toml)
+grpcio==1.86.0
+    # via qdrant-client
+h11==0.16.0
+    # via
+    #   httpcore
+    #   uvicorn
+h2==4.4.1
+    # via httpx
+hpack==4.2.0
+    # via h2
+httpcore==1.0.9
+    # via httpx
+httpx==0.29.0
+    # via
+    #   qdrant-client
+    #   rag-service (pyproject.toml)
+hyperframe==6.1.0
+    # via h2
+idna==3.21
+    # via
+    #   anyio
+    #   httpx
+numpy==2.5.5
+    # via qdrant-client
+opentelemetry-api==1.46.1
+    # via fastapi
+portalocker==4.4.2
+    # via qdrant-client
+protobuf==7.36.2
+    # via qdrant-client
+pydantic==2.14.4
+    # via
+    #   fastapi
+    #   qdrant-client
+pydantic-core==2.50.5
+    # via pydantic
+pypdf==7.2.0
+    # via rag-service (pyproject.toml)
+python-multipart==0.0.34
+    # via rag-service (pyproject.toml)
+qdrant-client==1.20.0
+    # via rag-service (pyproject.toml)
+starlette==1.10.0
+    # via fastapi
+typing-extensions==4.16.0
+    # via
+    #   anyio
+    #   fastapi
+    #   grpcio
+    #   opentelemetry-api
+    #   pydantic
+    #   pydantic-core
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   fastapi
+    #   pydantic
+urllib3==2.8.0
+    # via qdrant-client
+uvicorn==0.55.0
+    # via rag-service (pyproject.toml)

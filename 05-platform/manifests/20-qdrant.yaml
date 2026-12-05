@@ -1,0 +1,41 @@
+# Day 1: plain Deployment with emptyDir (vectors are lost when the pod restarts).
+# Day 2 replaces it with the official Qdrant Helm chart and a PersistentVolumeClaim.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qdrant
+  namespace: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: qdrant}
+  template:
+    metadata:
+      labels: {app: qdrant}
+    spec:
+      containers:
+        - name: qdrant
+          image: qdrant/qdrant:v1.20.3   # same minor as qdrant-client in the RAG service
+          ports:
+            - containerPort: 6333
+          readinessProbe:
+            httpGet: {path: /readyz, port: 6333}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: storage, mountPath: /qdrant/storage}
+      volumes:
+        - name: storage
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  namespace: llm
+spec:
+  selector: {app: qdrant}
+  ports:
+    - {name: http, port: 6333, targetPort: 6333}

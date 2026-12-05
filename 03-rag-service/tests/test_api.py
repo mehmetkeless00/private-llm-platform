@@ -147,3 +147,7 @@ def test_config_from_env_rejects_unknown_mode(monkeypatch):
     monkeypatch.setenv("RETRIEVAL", "magic+region")
     with pytest.raises(ValueError):
         config_from_env()  # fail at startup, not on the first question
+
+
+def test_live_answers_without_store(client):
+    assert client.get("/live").json() == {"status": "ok"}

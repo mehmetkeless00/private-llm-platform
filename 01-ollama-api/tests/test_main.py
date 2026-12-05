@@ -42,6 +42,13 @@ def test_health_503_when_ollama_down(ollama):
     assert client.get("/health").status_code == 503
 
 
+def test_live_does_not_call_ollama(ollama):
+    ollama.get("/api/tags").mock(side_effect=httpx.ConnectError("refused"))
+    r = client.get("/live")
+    assert r.status_code == 200
+    assert not ollama.calls  # liveness must not depend on the model backend
+
+
 # --- /chat ---------------------------------------------------------------------------
 
 

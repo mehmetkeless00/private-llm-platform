@@ -210,9 +210,9 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ## Week 5 — Platform: Kubernetes, GitOps, monitoring, auth (`05-platform/`)
 
 ### Day 1 — Containers & local cluster
-- [ ] Production Dockerfiles (multi-stage, non-root, slim) for `01-ollama-api` and `03-rag-service`
-- [ ] k3d single-node cluster; services reach Ollama on the host via `host.k3d.internal`
-- [ ] Memory budget check (`docker stats`, `kubectl top`)
+- [x] Production Dockerfiles (multi-stage, non-root, slim) for `01-ollama-api` and `03-rag-service` (248 / 380 MB, UID 10001, pinned `requirements.lock`, new `/live` endpoint)
+- [x] k3d single-node cluster; services reach Ollama on the host via `host.k3d.internal` (does not resolve under Colima → selector-less Service + EndpointSlice to 192.168.5.2; FQDN needed, Ollama 403s unknown Host headers)
+- [x] Memory budget check (`docker stats`, `kubectl top`) (pods 170 MiB, k3s node 760 MiB, VM 1.05 / 3.9 GB used)
 - ✅ Both services run in k3d and answer via `kubectl port-forward`
 
 ### Day 2 — Helm

@@ -95,6 +95,12 @@ def create_app(
         # Qdrant server down or failing: a dependency problem (503), not a bug (500).
         return JSONResponse(status_code=503, content={"detail": "vector store unavailable"})
 
+    @app.get("/live")
+    def live() -> dict:
+        # Liveness: no Qdrant call, so a store outage marks the pod not-ready (/health)
+        # instead of restarting it.
+        return {"status": "ok"}
+
     @app.get("/health")
     def health(request: Request) -> dict:
         # Readiness: answers only if Qdrant answers (the store error handler gives 503),

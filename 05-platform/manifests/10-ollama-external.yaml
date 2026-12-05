@@ -1,0 +1,35 @@
+# Ollama runs on the macOS host (Metal GPU), not in the cluster. A Service without a
+# selector + a hand-written EndpointSlice gives it a normal in-cluster DNS name
+# (http://ollama:11434), so the apps never hard-code a host IP. On a GPU cluster the same
+# name would point at a vLLM Deployment instead: one manifest changes, the apps do not.
+#
+# 192.168.5.2 = the macOS host as seen from the Colima VM (vz networking). k3d's
+# host.k3d.internal does not resolve under Colima (checked from a pod on 2026-12-05).
+#
+# Apps must use the FQDN http://ollama.llm.svc.cluster.local:11434, not "ollama": Ollama
+# rejects unknown Host headers with 403 (DNS-rebinding protection) and only accepts IPs,
+# localhost and names ending in .local / .internal.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  namespace: llm
+spec:
+  ports:
+    - name: http
+      port: 11434
+      targetPort: 11434
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: ollama-host
+  namespace: llm
+  labels:
+    kubernetes.io/service-name: ollama   # links this slice to the Service above
+addressType: IPv4
+ports:
+  - name: http
+    port: 11434
+endpoints:
+  - addresses: ["192.168.5.2"]
