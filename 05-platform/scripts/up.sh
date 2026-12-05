@@ -43,8 +43,11 @@ for app in ollama-api:01-ollama-api rag-service:03-rag-service; do
     git archive "$TAG:$dir" | docker build -q -t "$name:$TAG" -
   fi
 done
-# k3s runs its own containerd: copy the images into the node (fast if already there)
-k3d image import -c "$CLUSTER" "ollama-api:$TAG" "rag-service:$TAG"
+# k3s runs its own containerd: copy the images into the node. Not `k3d image import`:
+# with Docker's containerd image store it reported success and imported nothing (Day 5).
+for name in ollama-api rag-service; do
+  docker save "$name:$TAG" | docker exec -i "k3d-$CLUSTER-server-0" ctr -n k8s.io images import - >/dev/null
+done
 
 step "3/5 secrets"
 bash 05-platform/scripts/bootstrap-secrets.sh

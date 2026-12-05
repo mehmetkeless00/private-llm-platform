@@ -6,7 +6,7 @@ image:
   # tag: <short commit SHA>, plus imagePullSecrets (GHCR packages of a private repo are
   # private; needs a token with read:packages).
   registry: ""
-  tag: 26cff25                # one tag for both app images = the commit they were built from
+  tag: d571b2e                # one tag for both app images = the commit they were built from
   pullPolicy: IfNotPresent
 imagePullSecrets: []          # e.g. [{name: ghcr-pull}]
 
@@ -56,13 +56,20 @@ apps:
     image: rag-service
     port: 8001
     replicas: 1
+    # Model calls go through the LiteLLM gateway (namespace gateway) with the service's own
+    # virtual key, so RAG traffic gets a rate limit, a budget and a line in the spend log.
+    # Model names are the gateway's names (model_list in argocd/apps/litellm.yaml).
+    # Direct to Ollama instead: LLM_API: ollama, CHAT_MODEL: llama3.2:3b, drop the key.
     env:
-      OLLAMA_URL: "{{ include \"llm-platform.ollamaUrl\" . }}"
+      LLM_API: openai
+      LLM_BASE_URL: http://litellm.gateway.svc.cluster.local:4000
       QDRANT_URL: "http://qdrant:6333"
-      CHAT_MODEL: "{{ .Values.ollama.model }}"
-      EMBED_MODEL: "{{ .Values.ollama.embedModel }}"
+      CHAT_MODEL: llama3.2-3b
+      EMBED_MODEL: nomic-embed-text
       RETRIEVAL: hybrid+region
-    secretEnv: {}
+    # Created by gateway/service-keys.sh (a key of team platform-services).
+    secretEnv:
+      LLM_API_KEY: {secret: rag-service-llm-key, key: LLM_API_KEY}
     resources:
       requests: {cpu: 50m, memory: 128Mi}
       limits: {memory: 512Mi}
