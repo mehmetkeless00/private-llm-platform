@@ -33,7 +33,7 @@ apps:
     enabled: true
     image: ollama-api
     port: 8000
-    replicas: 1
+    replicas: 2               # stateless: 2 pods share the load (and survive one restart)
     env:
       MODEL: "{{ .Values.ollama.model }}"
       OLLAMA_URL: "{{ include \"llm-platform.ollamaUrl\" . }}"
