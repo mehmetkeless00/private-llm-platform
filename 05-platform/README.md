@@ -15,6 +15,7 @@ macOS host (8 GB)
     └── k3d cluster "llm" (1 k3s server node, Traefik disabled)
         ├── namespace argocd      Argo CD (minimal) — syncs everything below from git
         ├── namespace monitoring  Prometheus, Grafana, Alertmanager (kube-prometheus-stack)
+        ├── namespace gateway     LiteLLM proxy + Postgres (Day 5, staged until disk is freed)
         └── namespace llm
             ├── ollama-api   Deployment ×2 → Service :8000 (01-ollama-api image)
             ├── rag-service  Deployment  → Service :8001   (03-rag-service image)
@@ -29,18 +30,31 @@ The models stay on the host: Docker on macOS has no GPU, so pods call Ollama thr
 
 ```bash
 export PATH=/opt/homebrew/bin:$PATH            # brew tools are not on Claude's shell PATH
-brew install k3d kubectl helm                  # once
-colima start --cpu 4 --memory 4 --vm-type vz
-k3d cluster create llm --servers 1 --agents 0 \
-  --k3s-arg "--disable=traefik@server:0" --api-port 127.0.0.1:6550 --wait
-bash 05-platform/scripts/up.sh                 # build, import, secret, helm upgrade --install
+brew install colima docker k3d kubectl helm gh # once
+bash 05-platform/scripts/up.sh                 # from zero to everything Synced/Healthy
+```
 
+`scripts/up.sh` is idempotent (re-run it to repair a half-up cluster):
+
+1. starts Colima (`vz`, 4 CPU / 4 GB) and creates the k3d cluster `llm` if missing;
+2. builds the two app images **for the tag pinned in `values.yaml`** (`git archive <sha>:<dir>`
+   as build context, so the image matches what Argo CD will deploy, not the current HEAD)
+   and imports them into k3d;
+3. creates the Secrets that are not in git (`scripts/bootstrap-secrets.sh`);
+4. installs Argo CD and, once per cluster, a read-only deploy key for this private repo;
+5. applies `argocd/root.yaml` and waits until every Application is Synced + Healthy.
+
+It never runs `helm install` for the apps: since Day 3 Argo CD owns them, and a manual
+release would fight with it. To change what runs, change git and push.
+
+```bash
 kubectl -n llm port-forward svc/ollama-api 18000:8000 &
 KEY=$(kubectl -n llm get secret ollama-api-keys -o jsonpath='{.data.API_KEYS}' | base64 -d)
 curl -s localhost:18000/chat -H "Authorization: Bearer $KEY" \
   -H 'content-type: application/json' -d '{"message":"What is a security deposit?"}'
 
-# stop everything (frees ~1 GB): k3d cluster stop llm && colima stop
+# stop everything (frees ~1 GB RAM): k3d cluster stop llm && colima stop
+# watch the Mac disk too (see the Day 4 incident): df -h ~
 ```
 
 ## Day 1: images and the local cluster
@@ -146,7 +160,7 @@ git push ──► GitHub Actions (.github/workflows/images.yml)
                   └── llm-platform ── 05-platform/charts/llm-platform → namespace llm
 ```
 
-**Bootstrap (once):**
+**Bootstrap (once; now automated by `scripts/up.sh`, steps 4-5):**
 
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
@@ -272,3 +286,74 @@ second load test ran clean.
 
 Lessons: watch the host disk, not only RAM (`df -h ~`); a sparse VM disk does not shrink on
 its own, deleted images need `fstrim`; tag images by commit and prune old tags.
+
+## Day 5: LiteLLM gateway (prepared, not deployed yet)
+
+```
+client ── Bearer sk-<virtual key> ──► LiteLLM :4000 (namespace gateway)
+                                        │  auth, team / key limits, budgets, spend log
+                                        │  Postgres: keys, teams, spend
+                                        ├──► ollama.llm.svc.cluster.local:11434  (llama3.2-3b, nomic-embed-text)
+                                        └──► vLLM on a GPU day (real-estate-ft, commented route)
+```
+
+One OpenAI-compatible entry point for every model backend. Clients get **virtual keys**
+(`sk-...`) instead of backend credentials; each key or team can have an allowed model list,
+RPM/TPM limits and a USD budget, and every request is logged with its cost.
+
+**Files:**
+
+| File | What it is |
+|---|---|
+| `argocd/staged/litellm-db.yaml` | Application (wave 0) for `gateway/db/postgres.yaml` |
+| `gateway/db/postgres.yaml` | Postgres 17.7-alpine StatefulSet, 1 Gi PVC, non-root (UID 70) |
+| `argocd/staged/litellm.yaml` | Application (wave 1): official `litellm-helm` chart 1.110.4 + our values |
+| `scripts/bootstrap-secrets.sh` | + `gateway/litellm-masterkey`, `gateway/litellm-postgres` (random) |
+| `gateway/smoke.sh` | the Day 5 checks, see below |
+
+**Decisions:**
+- **Our own Postgres, not the chart's bundled one.** The chart's subchart uses
+  `bitnamilegacy/*` images, which no longer get security updates. The official
+  `postgres` image is maintained and smaller. Major version pinned (17): a new major cannot
+  read the old data directory.
+- **The `litellm-non_root` image** (UID 65534, checked in the image config in the
+  registry), with `allowPrivilegeEscalation: false` and all capabilities dropped.
+- **Internal prices for a free model.** Ollama costs nothing per call, so spend and budgets
+  would stay at 0. The routes carry an internal "chargeback" price (0.20 / 0.60 USD per 1M
+  input / output tokens), which is how a platform team bills departments for shared GPUs.
+- **No phone-home:** telemetry off and the bundled model cost map instead of downloading it
+  at start — a private platform should not need the internet to boot.
+- Admin UI off: keys and teams are managed through the API (scriptable, reviewable).
+- The FQDN `ollama.llm.svc.cluster.local` for the backend (Ollama 403s other Host headers,
+  Day 1).
+- Teams and keys are **data in Postgres**, created through the API, not manifests in git:
+  a key is a credential.
+
+**Checks** (`gateway/smoke.sh`, after `kubectl -n gateway port-forward svc/litellm 14000:4000`):
+no key → 401, wrong key → 401; a team `valuation` with a 5 USD / 30 days budget; a team key
+with `rpm_limit: 2` → 200, 200, **429**; a model outside the team's list → 401; a key with a
+tiny budget → 200, then refused for budget; spend shown per key and per team.
+
+**Validated offline:** `helm template` of the chart with these values (ConfigMap,
+Deployment, migration Job as an Argo CD PreSync hook, Service, ServiceMonitor) and
+`kubectl apply --dry-run` of the Postgres manifests. Not yet run against a live gateway.
+
+**Why not deployed: disk.** The LiteLLM image is ~730 MB compressed (~2 GB unpacked) and
+Postgres ~110 MB; the Mac has ~3 GB free, and the Day 4 incident showed what a full disk
+does to the cluster. To deploy, first free ≥ 5 GB, then:
+
+```bash
+bash 05-platform/scripts/bootstrap-secrets.sh            # creates the gateway Secrets
+git mv 05-platform/argocd/staged/litellm*.yaml 05-platform/argocd/apps/
+git commit -m "deploy: LiteLLM gateway" && git push      # Argo CD does the rest (~5 min)
+kubectl -n gateway port-forward svc/litellm 14000:4000 &
+bash 05-platform/gateway/smoke.sh
+```
+
+Memory: the proxy requests 384 Mi (limit 1 Gi), Postgres 64 Mi; the VM had ~1.1 GB free
+with everything else running. If it is tight, scale Grafana to 0 while testing.
+
+To check on the first deploy: that Argo CD skips the chart's Helm test Pods (hook `test`),
+the names of the LiteLLM Prometheus metrics (for a dashboard row), and the proxy's real
+memory use (adjust the limit).
+

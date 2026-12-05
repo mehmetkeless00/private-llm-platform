@@ -18,3 +18,7 @@ ensure() {  # ensure <namespace> <name> <key=value>...
 
 ensure llm ollama-api-keys "API_KEYS=key-$(openssl rand -hex 16)"
 ensure monitoring grafana-admin admin-user=admin "admin-password=$(openssl rand -hex 16)"
+# LiteLLM gateway (Day 5): admin ("master") key and the Postgres user it stores keys with.
+# LiteLLM expects keys to start with "sk-".
+ensure gateway litellm-masterkey "masterkey=sk-$(openssl rand -hex 24)"
+ensure gateway litellm-postgres username=litellm "password=$(openssl rand -hex 24)"

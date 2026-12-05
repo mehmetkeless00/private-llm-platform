@@ -203,7 +203,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [ ] Milestone interview (3 questions)
 
 ### Day 6 — Buffer (or 🟣 second training run if Day 4 failed/underperformed)
-- [ ] Catch up; weekly recap in `NOTES.md`
+- [x] Catch up; weekly recap in `NOTES.md` (+ `scripts/up.sh` rewritten as an idempotent bootstrap: cluster → images → secrets → Argo CD → root app)
 
 ---
 
@@ -234,14 +234,14 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Dashboard screenshot under load (reuse Week 1 load-test script)
 
 ### Day 5 — Gateway, auth & rate limiting  🏁 Milestone 5
-- [ ] LiteLLM proxy (+ small Postgres) as the single OpenAI-compatible entry point
-- [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up)
-- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana
+- [ ] LiteLLM proxy (+ small Postgres) as the single OpenAI-compatible entry point (prepared + validated offline in `argocd/staged/`; deploy waits for ≥ 5 GB free disk)
+- [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up) (in the values: llama3.2-3b + nomic-embed-text; vLLM route commented)
+- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (`gateway/smoke.sh` written; ServiceMonitor on)
 - ✅ No key → 401; over limit → 429; valid key → answer
 - [ ] Milestone interview (3 questions)
 
 ### Day 6 — Buffer
-- [ ] Catch up; weekly recap in `NOTES.md`
+- [x] Catch up; weekly recap in `NOTES.md` (+ `scripts/up.sh` rewritten as an idempotent bootstrap: cluster → images → secrets → Argo CD → root app)
 
 ---
 

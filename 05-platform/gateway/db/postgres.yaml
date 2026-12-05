@@ -1,0 +1,80 @@
+# Postgres for the LiteLLM gateway: virtual keys, teams, budgets and spend logs live here.
+# Official postgres image (maintained, ~110 MB) instead of the litellm chart's bundled
+# Bitnami subchart, whose "bitnamilegacy" images no longer get security updates.
+# Credentials: Secret "litellm-postgres" (keys username, password), created by
+# scripts/bootstrap-secrets.sh, never in git.
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm-postgres
+  labels: {app.kubernetes.io/name: litellm-postgres, app.kubernetes.io/part-of: llm-platform}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: litellm-postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: postgres, protocol: TCP}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: litellm-postgres
+  labels: {app.kubernetes.io/name: litellm-postgres, app.kubernetes.io/part-of: llm-platform}
+spec:
+  serviceName: litellm-postgres
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: litellm-postgres}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: litellm-postgres, app.kubernetes.io/part-of: llm-platform}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70        # "postgres" user of the alpine image
+        runAsGroup: 70
+        fsGroup: 70          # the volume becomes writable for that group
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: postgres:17.7-alpine   # pinned major: a new major cannot read old data files
+          ports:
+            - {name: postgres, containerPort: 5432, protocol: TCP}
+          env:
+            - name: POSTGRES_DB
+              value: litellm
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: litellm-postgres, key: username}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: litellm-postgres, key: password}}
+            # a subdirectory: the volume root has "lost+found" on some provisioners and
+            # initdb refuses a non-empty directory
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d litellm']}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d litellm']}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: run, mountPath: /var/run/postgresql}
+      volumes:
+        - name: run
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}

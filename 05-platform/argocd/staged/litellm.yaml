@@ -1,0 +1,124 @@
+# LiteLLM: one OpenAI-compatible gateway in front of every model backend (Ollama now,
+# vLLM on a GPU day), with virtual keys per team, rate limits, budgets and spend logs.
+# STAGED: moved into argocd/apps/ only when the laptop has disk for the ~2 GB image
+# (see 05-platform/README.md, Day 5).
+#
+# Not in git: Secret "litellm-masterkey" (admin key) and "litellm-postgres" (DB user),
+# both created by scripts/bootstrap-secrets.sh. Teams and keys are created through the
+# API (gateway/smoke.sh) and live in Postgres, not here.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"   # after litellm-db
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/berriai          # OCI Helm registry
+    chart: litellm-helm
+    targetRevision: 1.110.4
+    helm:
+      releaseName: litellm
+      valuesObject:
+        # The "non_root" image variant runs as UID 65534 (checked in its image config).
+        image:
+          repository: ghcr.io/berriai/litellm-non_root
+          tag: "1.110.4"
+          pullPolicy: IfNotPresent      # chart default "Always" re-checks the registry on every start
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          seccompProfile: {type: RuntimeDefault}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+
+        masterkeySecretName: litellm-masterkey
+        masterkeySecretKey: masterkey
+
+        # Our own Postgres (gateway/db) instead of the bundled Bitnami subchart.
+        db:
+          deployStandalone: false
+          useExisting: true
+          endpoint: litellm-postgres    # Service in the same namespace
+          database: litellm
+          secret: {name: litellm-postgres, usernameKey: username, passwordKey: password}
+        # The schema migration Job is an Argo CD PreSync hook. If Postgres is not ready yet
+        # on the very first sync, the Job's own retries + the Application retry cover it.
+        migrationJob:
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+
+        resources:
+          requests: {cpu: 100m, memory: 384Mi}
+          limits: {memory: 1Gi}         # a Python proxy; measured on deploy, adjust then
+        envVars:
+          LITELLM_LOG: INFO
+          # no outbound "phone home" from a private platform
+          LITELLM_TELEMETRY: "False"
+          # cost map bundled in the image instead of downloading it from GitHub at start
+          LITELLM_LOCAL_MODEL_COST_MAP: "True"
+
+        proxy_config:
+          model_list:
+            # Local model through the host Ollama. The FQDN is required: Ollama rejects
+            # Host headers that are not localhost / an IP / *.local / *.internal (403).
+            - model_name: llama3.2-3b
+              litellm_params:
+                model: ollama_chat/llama3.2:3b
+                api_base: http://ollama.llm.svc.cluster.local:11434
+                # Internal "chargeback" price (USD per token). Ollama costs nothing per
+                # call, so without a price every budget would stay at 0 forever.
+                # 0.20 / 0.60 USD per 1M tokens, in the range of small hosted models.
+                input_cost_per_token: 0.0000002
+                output_cost_per_token: 0.0000006
+                rpm: 60                   # what this backend can take (router hint)
+              model_info:
+                description: "llama3.2:3b on the laptop's Ollama (Metal)"
+            - model_name: nomic-embed-text
+              litellm_params:
+                model: ollama/nomic-embed-text
+                api_base: http://ollama.llm.svc.cluster.local:11434
+                input_cost_per_token: 0.00000002
+              model_info:
+                mode: embedding
+            # GPU day: vLLM's OpenAI-compatible server with the real-estate LoRA adapter
+            # (04-fine-tuning, `vllm serve ... --enable-lora --lora-modules real-estate=...`).
+            # Uncomment and set VLLM_API_BASE (e.g. the RunPod proxy URL + /v1) in an
+            # extra Secret listed under environmentSecrets.
+            # - model_name: real-estate-ft
+            #   litellm_params:
+            #     model: hosted_vllm/real-estate
+            #     api_base: os.environ/VLLM_API_BASE
+            #     api_key: os.environ/VLLM_API_KEY
+          router_settings:
+            num_retries: 1
+            timeout: 120                  # CPU/Metal generation can be slow under load
+          litellm_settings:
+            drop_params: true             # silently drop OpenAI params a backend lacks
+            callbacks: ["prometheus"]     # /metrics: requests, tokens, spend, latency per key/team/model
+          general_settings:
+            master_key: os.environ/PROXY_MASTER_KEY
+            # Admin UI off: this gateway is driven through the API and git.
+            disable_admin_ui: true
+
+        # Prometheus picks up ServiceMonitors from every namespace
+        # (serviceMonitorSelectorNilUsesHelmValues: false in apps/monitoring.yaml).
+        serviceMonitor:
+          enabled: true
+          interval: 15s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gateway
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}

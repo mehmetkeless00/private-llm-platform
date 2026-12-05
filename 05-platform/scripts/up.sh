@@ -1,30 +1,85 @@
 #!/usr/bin/env bash
-# Build both app images, load them into k3d, make sure the API-key Secret exists and
-# install / upgrade the Helm release.
+# Bring the whole platform up from zero (or repair a half-up one). Safe to re-run: every
+# step checks first and skips what already exists.
+#
 #   bash 05-platform/scripts/up.sh
-# Needs: Colima running, k3d cluster "llm" (see 05-platform/README.md), Ollama on the host.
+#
+#   1. Colima VM + k3d cluster "llm"
+#   2. app images for the tag pinned in the chart's values.yaml, imported into k3d
+#   3. Secrets that must not be in git (bootstrap-secrets.sh)
+#   4. Argo CD + the read-only deploy key for this private repo
+#   5. the root Application; from here on Argo CD deploys everything from git
+#
+# Since Day 3 Argo CD owns the releases: this script never runs `helm install` for the
+# apps. To change what runs, change git and push.
+# Needs: brew tools (colima, k3d, kubectl, helm, gh), Ollama running on the host.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH=/opt/homebrew/bin:$PATH
-CLUSTER="${CLUSTER:-llm}"
-NS="${NS:-llm}"
-TAG="${TAG:-$(git rev-parse --short HEAD)}"   # same tag as the CI image of this commit
+CLUSTER=llm
+REPO_URL=$(sed -n 's/^ *repoURL: *//p' 05-platform/argocd/root.yaml | head -1)
+step() { printf '\n== %s\n' "$*"; }
 
-if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
-  docker build -q -t "ollama-api:$TAG" 01-ollama-api
-  docker build -q -t "rag-service:$TAG" 03-rag-service
-  # k3s runs its own containerd: images built in Docker are copied into the node
-  k3d image import -c "$CLUSTER" "ollama-api:$TAG" "rag-service:$TAG"
+step "1/5 VM and cluster"
+colima status >/dev/null 2>&1 || colima start --cpu 4 --memory 4 --vm-type vz
+if ! k3d cluster list "$CLUSTER" >/dev/null 2>&1; then
+  k3d cluster create "$CLUSTER" --servers 1 --agents 0 \
+    --k3s-arg "--disable=traefik@server:0" --api-port 127.0.0.1:6550 --wait
+fi
+k3d cluster start "$CLUSTER" >/dev/null 2>&1 || true   # no-op if it is running
+
+step "2/5 app images"
+# Argo CD deploys the tag written in values.yaml, not the current HEAD. Build exactly that
+# commit: `git archive <sha>:<dir>` streams the folder as it was then as the build context.
+TAG=$(sed -n 's/^  tag: *"\{0,1\}\([0-9a-f]\{7,\}\)"\{0,1\}.*/\1/p' \
+  05-platform/charts/llm-platform/values.yaml | head -1)
+[[ -n "$TAG" ]] || { echo "image.tag not found in values.yaml" >&2; exit 1; }
+for app in ollama-api:01-ollama-api rag-service:03-rag-service; do
+  name=${app%%:*} dir=${app#*:}
+  if docker image inspect "$name:$TAG" >/dev/null 2>&1; then
+    echo "have $name:$TAG"
+  else
+    git archive "$TAG:$dir" | docker build -q -t "$name:$TAG" -
+  fi
+done
+# k3s runs its own containerd: copy the images into the node (fast if already there)
+k3d image import -c "$CLUSTER" "ollama-api:$TAG" "rag-service:$TAG"
+
+step "3/5 secrets"
+bash 05-platform/scripts/bootstrap-secrets.sh
+
+step "4/5 Argo CD"
+helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
+helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+  --version 10.20.4 -f 05-platform/argocd/values-argocd.yaml --wait --timeout 15m
+if kubectl -n argocd get secret repo-private-llm-platform >/dev/null 2>&1; then
+  echo "exists: argocd/repo-private-llm-platform"
+else
+  # Read-only deploy key: the private half goes only into the cluster, the public half to
+  # GitHub (repo Settings -> Deploy keys). Old keys of deleted clusters can be removed there.
+  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+  ssh-keygen -q -t ed25519 -N "" -C "argocd-k3d-$CLUSTER" -f "$tmp/key"
+  gh repo deploy-key add "$tmp/key.pub" -t "argocd-k3d-$CLUSTER $(date +%F) (read-only)"
+  kubectl -n argocd create secret generic repo-private-llm-platform \
+    --from-literal=type=git --from-literal=url="$REPO_URL" \
+    --from-file=sshPrivateKey="$tmp/key" --dry-run=client -o yaml \
+    | kubectl label --local -f - argocd.argoproj.io/secret-type=repository -o yaml \
+    | kubectl apply -f -
 fi
 
-kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
-if ! kubectl -n "$NS" get secret ollama-api-keys >/dev/null 2>&1; then
-  # random key, generated here and stored only in the cluster (never in git)
-  kubectl -n "$NS" create secret generic ollama-api-keys \
-    --from-literal=API_KEYS="key-$(openssl rand -hex 16)"
-fi
-
-CHART=05-platform/charts/llm-platform
-helm dependency build "$CHART" >/dev/null
-helm upgrade --install llm "$CHART" -n "$NS" --set image.tag="$TAG" --wait --timeout 5m
-kubectl -n "$NS" get pods,pvc
+step "5/5 root Application (app of apps)"
+kubectl apply -f 05-platform/argocd/root.yaml
+echo "waiting for all Applications to be Synced + Healthy (first run pulls images: minutes)"
+for _ in $(seq 1 90); do
+  status=$(kubectl -n argocd get applications.argoproj.io \
+    -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status} {end}')
+  printf '\r%-110s' "$status"
+  if [[ -n "$status" ]] && ! grep -qvE '=Synced/Healthy$' <<<"$(tr ' ' '\n' <<<"${status% }")"; then
+    printf '\n\nall Applications Synced/Healthy\n'
+    kubectl get pods -A --field-selector=status.phase!=Succeeded | grep -v kube-system
+    exit 0
+  fi
+  sleep 10
+done
+printf '\n\nnot all Applications healthy after 15 min: kubectl -n argocd get applications\n' >&2
+exit 1

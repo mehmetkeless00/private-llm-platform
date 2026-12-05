@@ -689,3 +689,37 @@ Numbers (5 listings → only "it runs", not a comparison):
   pruned images, `fstrim` gave 1.2 GB back from the sparse VM disk. Everything recovered,
   PVC data intact. Disk, not RAM, is now the tightest limit on this laptop.
 - Helm `mul` is integer math (0.05 × 100 = 0 in the alert text) → `mulf`.
+
+## 2026-12-05 — Week 5, Day 5: LiteLLM gateway (prepared, deploy blocked by disk)
+- Argo CD apps in `05-platform/argocd/staged/`: `litellm-db` (wave 0, own Postgres 17.7-alpine)
+  and `litellm` (wave 1, official chart 1.110.4, `litellm-non_root` image, UID 65534).
+- Not the chart's bundled Postgres: its `bitnamilegacy` images get no security updates.
+- Routes: llama3.2-3b + nomic-embed-text → host Ollama via the FQDN; vLLM route commented
+  for the GPU day. Internal per-token prices so budgets mean something for a free model.
+- Master key + DB password from `bootstrap-secrets.sh`; teams and keys via the API (data in
+  Postgres, not git). `gateway/smoke.sh`: 401 / 429 / budget / spend checks.
+- Validated with `helm template` + `kubectl --dry-run`. Not deployed: the LiteLLM image is
+  ~730 MB compressed and the Mac has ~3 GB free — after the Day 4 incident, not worth it.
+  Deploy = free ≥ 5 GB, `git mv` the two files into `argocd/apps/`, push.
+- Gotcha found while reading the chart: its migration Job is an Argo CD **PreSync hook**, so
+  it runs before any normal resource of the same app. A Postgres inside the same app would
+  not exist yet → Postgres is a separate Application in an earlier wave.
+
+## 2026-12-05 — Week 5, Day 6: recap
+- `scripts/up.sh` rewritten: the old one ran `helm upgrade --install`, which fights Argo CD
+  since Day 3. Now an idempotent bootstrap: Colima + k3d → images for the tag pinned in
+  `values.yaml` (built from that commit with `git archive`) → secrets → Argo CD + deploy key
+  → root app → wait for all Applications Synced/Healthy.
+
+**Week 5 recap**
+- Built: production images (multi-stage, non-root, pinned), k3d with host Ollama behind a
+  selector-less Service, an umbrella Helm chart with Qdrant + PVC, CI to GHCR (multi-arch),
+  Argo CD app-of-apps with self-heal, kube-prometheus-stack with ServiceMonitors, a 12-panel
+  dashboard and a TTFT alert that fired under load, and a staged LiteLLM gateway.
+- Numbers: images 248 / 380 MB; git → cluster 142 s; self-heal 2 s; TTFT 0.16 s (1 user)
+  → 7.8 s p50 (4 users), ~24 tok/s total (Ollama serial); all pods 1.8 GiB.
+- Lessons: GitOps means one owner per object (Argo CD vs helm/up.sh); server-side defaults
+  must be written explicitly or the app never syncs; queueing shows up first in TTFT; on an
+  8 GB / small-SSD laptop the disk, not RAM, is the first wall — monitor it.
+- Open: LiteLLM deploy (disk), Milestone 5 interview, Loki (skipped, disk), GHCR pull secret
+  (owner's token decision).

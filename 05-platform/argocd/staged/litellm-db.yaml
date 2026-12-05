@@ -1,0 +1,22 @@
+# Postgres for the LiteLLM gateway (plain manifests in 05-platform/gateway/db).
+# STAGED: moved into argocd/apps/ only when the laptop has disk for the images (see
+# 05-platform/README.md, Day 5). Wave 0, so it is created before the gateway (wave 1).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm-db
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:mehmetkeless00/private-llm-platform.git
+    targetRevision: main
+    path: 05-platform/gateway/db
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gateway
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
