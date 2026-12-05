@@ -346,6 +346,10 @@ run against the live gateway:
 Also checked: Argo CD does not run the chart's Helm test Pods; `/metrics` serves
 `litellm_*` series (per-deployment latency, per-key rate-limit and budget usage, spend).
 
+**Grafana:** four gateway panels at the bottom of the "LLM platform" dashboard, from
+`litellm_*` series: requests/s by team and status code (401/403/429 visible per team),
+end-to-end latency p95 by model, spend per hour by team, and remaining team budget.
+
 ### What deploying it took
 
 The manifests were validated offline (`helm template`, `kubectl apply --dry-run`), and
