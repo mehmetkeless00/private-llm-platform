@@ -37,6 +37,7 @@ state. Scored per field on a held-out test set of 200 listings: base model vs ba
 | `scripts/train.py` | LoRA / QLoRA SFT (TRL + PEFT), loss mask check, adapter + loss log |
 | `scripts/rescore.py` | Re-score saved answers after a label fix, without calling the model |
 | `gpu/run_gpu_day.sh` | GPU day: setup → train → vLLM `--enable-lora` → 3 evals → `.tgz`; `DRY_RUN=1` on the laptop |
+| `scripts/report.py` | Markdown tables (runs side by side, F1 per field, training run) from saved results |
 | `scripts/merge_adapter.py` | Merge the LoRA adapter into the base (plain safetensors) + restore the RoPE keys Ollama reads |
 | `scripts/ollama_import.sh` | Import a merged model into Ollama with the chat template of `llama3.2:3b` |
 | `gpu/KAGGLE.md`, `gpu/make_kaggle_bundle.sh` | Kaggle T4 runbook; zip of the tracked files for a private Kaggle dataset |
