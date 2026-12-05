@@ -54,6 +54,9 @@ else
   fi
 fi
 export RESULTS_DIR="${RESULTS_DIR:-results}"
+# Kaggle/Jupyter exports MPLBACKEND=module://matplotlib_inline..., which a plain python
+# process cannot load: plots are files anyway
+export MPLBACKEND=Agg
 mkdir -p "$RESULTS_DIR"
 has() { [[ " $STEPS " == *" $1 "* ]]; }
 log() { echo -e "\n=== $(date +%H:%M:%S) $*"; }

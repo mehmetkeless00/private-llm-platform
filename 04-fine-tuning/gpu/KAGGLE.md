@@ -39,7 +39,7 @@ Cell 2 (the run; `SMOKE=1` first, see below):
 set -eo pipefail
 SRC=$(dirname "$(dirname "$(find /kaggle/input -path '*gpu/run_gpu_day.sh' | head -1)")")
 rm -rf /kaggle/working/ft && cp -r "$SRC" /kaggle/working/ft && cd /kaggle/working/ft
-export VENV_DIR=/tmp HF_HUB_DISABLE_XET=1
+export VENV_DIR=/tmp HF_HUB_DISABLE_XET=1 MPLBACKEND=Agg
 SMOKE=1 bash gpu/run_gpu_day.sh 2>&1 | tee /kaggle/working/run.log
 ```
 
