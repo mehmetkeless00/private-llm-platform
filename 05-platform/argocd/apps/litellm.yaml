@@ -1,7 +1,5 @@
 # LiteLLM: one OpenAI-compatible gateway in front of every model backend (Ollama now,
 # vLLM on a GPU day), with virtual keys per team, rate limits, budgets and spend logs.
-# STAGED: moved into argocd/apps/ only when the laptop has disk for the ~2 GB image
-# (see 05-platform/README.md, Day 5).
 #
 # Not in git: Secret "litellm-masterkey" (admin key) and "litellm-postgres" (DB user),
 # both created by scripts/bootstrap-secrets.sh. Teams and keys are created through the
