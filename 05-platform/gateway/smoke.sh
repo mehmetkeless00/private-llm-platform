@@ -44,7 +44,11 @@ check "valid key -> 200" 200 "$(api "$KEY" POST /v1/chat/completions "$chat")"
 echo "      answer: $(json 'd["choices"][0]["message"]["content"].strip()[:60]')"
 check "2nd request in the minute -> 200" 200 "$(api "$KEY" POST /v1/chat/completions "$chat")"
 check "3rd request in the minute -> 429" 429 "$(api "$KEY" POST /v1/chat/completions "$chat")"
-check "model outside the team's list -> 401" 401 "$(api "$KEY" POST /v1/chat/completions '{"model":"nomic-embed-text","messages":[{"role":"user","content":"x"}]}')"
+# A fresh team key (KEY's minute is used up: 429 would come before the model check).
+# Authenticated but not allowed to use that model: 403 Forbidden, not 401.
+api "$MASTER" POST /key/generate '{"team_id":"valuation","key_alias":"smoke-model-'"$(date +%s)"'","duration":"1h"}' >/dev/null
+KEY3=$(json 'd["key"]')
+check "model outside the team's list -> 403" 403 "$(api "$KEY3" POST /v1/chat/completions '{"model":"nomic-embed-text","messages":[{"role":"user","content":"x"}]}')"
 
 # Key 2: a budget so small that one request uses it up; the next one must be refused.
 check "create tiny-budget key" 200 "$(api "$MASTER" POST /key/generate '{"key_alias":"smoke-budget-'"$(date +%s)"'","max_budget":0.0000001,"duration":"1h","models":["'"$MODEL"'"]}')"
@@ -58,10 +62,10 @@ else echo "FAIL  over budget: got $code $(head -c 200 "$BODY_FILE")"; fails=$((f
 # Spend is tracked per key (and rolled up per team) in Postgres.
 sleep 3
 api "$MASTER" GET "/key/info?key=$KEY" >/dev/null
-echo "      rate-limited key spend: \$$(json 'f"{d[\"info\"][\"spend\"]:.8f}"')"
+echo "      rate-limited key spend: \$$(json 'format(d["info"]["spend"], ".8f")')"
 api "$MASTER" GET "/team/info?team_id=valuation" >/dev/null
-echo "      team valuation spend:   \$$(json 'f"{d[\"team_info\"][\"spend\"]:.8f}"') of \$$(json 'd["team_info"]["max_budget"]')"
+echo "      team valuation spend:   \$$(json 'format(d["team_info"]["spend"], ".8f")') of \$$(json 'd["team_info"]["max_budget"]')"
 
-api "$MASTER" POST /key/delete '{"keys":["'"$KEY"'","'"$KEY2"'"]}' >/dev/null
+api "$MASTER" POST /key/delete '{"keys":["'"$KEY"'","'"$KEY2"'","'"$KEY3"'"]}' >/dev/null
 echo "== $fails failed"
 exit $((fails > 0))

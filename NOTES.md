@@ -723,3 +723,17 @@ Numbers (5 listings → only "it runs", not a comparison):
   8 GB / small-SSD laptop the disk, not RAM, is the first wall — monitor it.
 - Open: LiteLLM deploy (disk), Milestone 5 interview, Loki (skipped, disk), GHCR pull secret
   (owner's token decision).
+
+### 2026-12-05 night: LiteLLM gateway deployed
+
+- Live smoke test passes: no/wrong key 401, RPM 2 → 200/200/429, model outside the team
+  403 (authenticated but forbidden; 401 means "who are you?"), tiny budget → 422, spend per
+  key and team in Postgres.
+- Deploying it showed what `helm template` cannot: WARP broke DNS; `k3d image import`
+  silently loaded nothing (fix: `docker save | ctr images import`); the migration Job's
+  `prisma generate` step pushed it over 768 Mi (run only the migration); `/metrics` needs
+  auth by default (401 for Prometheus).
+- Capacity lesson: the proxy is ~625 MB RSS. In a 4 GB VM the kernel's global OOM killer
+  picked it (not the pod limit). 5 GB VM + Ollama 2.4 GB on an 8 GB Mac → 6-7 GB swap,
+  node NotReady, taint evictions, disk full again → Colima data disk read-only (e2fsck).
+  Lesson: measure RSS of every component and budget the *host*, not just the pods.

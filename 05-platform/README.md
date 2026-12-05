@@ -15,7 +15,7 @@ macOS host (8 GB)
     └── k3d cluster "llm" (1 k3s server node, Traefik disabled)
         ├── namespace argocd      Argo CD (minimal) — syncs everything below from git
         ├── namespace monitoring  Prometheus, Grafana, Alertmanager (kube-prometheus-stack)
-        ├── namespace gateway     LiteLLM proxy + Postgres (Day 5, staged until disk is freed)
+        ├── namespace gateway     LiteLLM proxy + Postgres (Day 5)
         └── namespace llm
             ├── ollama-api   Deployment ×2 → Service :8000 (01-ollama-api image)
             ├── rag-service  Deployment  → Service :8001   (03-rag-service image)
@@ -36,7 +36,7 @@ bash 05-platform/scripts/up.sh                 # from zero to everything Synced/
 
 `scripts/up.sh` is idempotent (re-run it to repair a half-up cluster):
 
-1. starts Colima (`vz`, 4 CPU / 4 GB) and creates the k3d cluster `llm` if missing;
+1. starts Colima (`vz`, 4 CPU / 5 GB) and creates the k3d cluster `llm` if missing;
 2. builds the two app images **for the tag pinned in `values.yaml`** (`git archive <sha>:<dir>`
    as build context, so the image matches what Argo CD will deploy, not the current HEAD)
    and imports them into k3d;
@@ -287,7 +287,7 @@ second load test ran clean.
 Lessons: watch the host disk, not only RAM (`df -h ~`); a sparse VM disk does not shrink on
 its own, deleted images need `fstrim`; tag images by commit and prune old tags.
 
-## Day 5: LiteLLM gateway (prepared, not deployed yet)
+## Day 5: LiteLLM gateway
 
 ```
 client ── Bearer sk-<virtual key> ──► LiteLLM :4000 (namespace gateway)
@@ -305,9 +305,9 @@ RPM/TPM limits and a USD budget, and every request is logged with its cost.
 
 | File | What it is |
 |---|---|
-| `argocd/staged/litellm-db.yaml` | Application (wave 0) for `gateway/db/postgres.yaml` |
+| `argocd/apps/litellm-db.yaml` | Application (wave 0) for `gateway/db/postgres.yaml` |
 | `gateway/db/postgres.yaml` | Postgres 17.7-alpine StatefulSet, 1 Gi PVC, non-root (UID 70) |
-| `argocd/staged/litellm.yaml` | Application (wave 1): official `litellm-helm` chart 1.110.4 + our values |
+| `argocd/apps/litellm.yaml` | Application (wave 1): official `litellm-helm` chart 1.110.4 + our values |
 | `scripts/bootstrap-secrets.sh` | + `gateway/litellm-masterkey`, `gateway/litellm-postgres` (random) |
 | `gateway/smoke.sh` | the Day 5 checks, see below |
 
@@ -329,34 +329,55 @@ RPM/TPM limits and a USD budget, and every request is logged with its cost.
 - Teams and keys are **data in Postgres**, created through the API, not manifests in git:
   a key is a credential.
 
-**Checks** (`gateway/smoke.sh`, after `kubectl -n gateway port-forward svc/litellm 14000:4000`):
-no key → 401, wrong key → 401; a team `valuation` with a 5 USD / 30 days budget; a team key
-with `rpm_limit: 2` → 200, 200, **429**; a model outside the team's list → 401; a key with a
-tiny budget → 200, then refused for budget; spend shown per key and per team.
+**Checks** (`gateway/smoke.sh`, after `kubectl -n gateway port-forward svc/litellm 14000:4000`),
+run against the live gateway:
 
-**Validated offline:** `helm template` of the chart with these values (ConfigMap,
-Deployment, migration Job as an Argo CD PreSync hook, Service, ServiceMonitor) and
-`kubectl apply --dry-run` of the Postgres manifests. Not yet run against a live gateway.
+| Check | Result |
+|---|---|
+| readiness | 200 |
+| no key / wrong key | **401** / **401** |
+| team key with `rpm_limit: 2`: 3 requests in a minute | 200, 200, **429** |
+| team key, model outside the team's list (`nomic-embed-text`) | **403** (authenticated, not allowed; 401 is for "who are you?") |
+| key with a 0.0000001 USD budget: 2 requests | 200, then **422** "budget exceeded" |
+| spend in Postgres | rate-limited key $0.0000208, team `valuation` $0.000041 of $5 |
 
-**Why not deployed: disk.** The LiteLLM image is ~730 MB compressed (~2 GB unpacked) and
-Postgres ~110 MB; the Mac has ~3 GB free, and the Day 4 incident showed what a full disk
-does to the cluster. To deploy, first free ≥ 5 GB, then:
+Also checked: Argo CD does not run the chart's Helm test Pods; `/metrics` serves
+`litellm_*` series (per-deployment latency, per-key rate-limit and budget usage, spend).
 
-```bash
-bash 05-platform/scripts/bootstrap-secrets.sh            # creates the gateway Secrets
-git mv 05-platform/argocd/staged/litellm*.yaml 05-platform/argocd/apps/
-git commit -m "deploy: LiteLLM gateway" && git push      # Argo CD does the rest (~5 min)
-kubectl -n gateway port-forward svc/litellm 14000:4000 &
-bash 05-platform/gateway/smoke.sh
-```
+### What deploying it took
 
-Memory: the proxy requests 384 Mi (limit 1 Gi), Postgres 64 Mi; the VM had ~1.1 GB free
-with everything else running. If it is tight, scale Grafana to 0 while testing.
+The manifests were validated offline (`helm template`, `kubectl apply --dry-run`), and
+still four things only showed up live:
 
-To check on the first deploy: that Argo CD skips the chart's Helm test Pods (hook `test`),
-the names of the LiteLLM Prometheus metrics (for a dashboard row), and the proxy's real
-memory use (adjust the limit).
+1. **Network.** Image pulls stalled at ~20 KB/s, then failed with `lookup ghcr.io: no such
+   host`: Cloudflare WARP on the Mac had broken DNS after a network change. With WARP off,
+   pulls through kubelet still hit TLS handshake timeouts, so the images were pulled with
+   `docker pull` (retries per layer) and loaded into the node. `k3d image import` reported
+   success but loaded nothing (multi-platform index from Docker's containerd store); what
+   worked: `docker save IMAGE | docker exec -i k3d-llm-server-0 ctr -n k8s.io images import -`.
+2. **The migration Job was OOMKilled on every attempt.** The default entrypoint migrates and
+   then runs `prisma generate` (Node) while the Python process (~600 MB) is still resident:
+   over 768 Mi. `generate` is optional (the client is baked into the image; upstream only
+   logs its failure), so `migrationJob.command` now runs just the migration step. Argo CD's
+   stuck operation had to be terminated (`status.operationState.phase: Terminating`) before
+   a new sync picked up the fixed Job.
+3. **`/metrics` returned 401** to Prometheus: auth is on by default for metrics in this
+   version. Set `require_auth_for_metrics_endpoint: false`; the Service is
+   cluster-internal (production: a NetworkPolicy allowing only `monitoring`, or a scrape key).
+4. **Memory: the cluster outgrew the 4 GB VM.** The proxy runs at ~625 MB RSS. With
+   everything else (k3s itself ~1 GB, Prometheus 410 MB, Argo CD 340 MB, Grafana 200 MB) the
+   VM hit **global OOM** (`dmesg`: `global_oom`, victim `litellm`), not the pod's 1 Gi
+   limit. Colima now gets **5 GB**.
 
+**The 8 GB laptop is at its limit.** VM 5 GB + Ollama with llama3.2:3b loaded (2.4 GB) +
+macOS does not fit in 8 GB: macOS swapped up to 6-7 GB, the VM became slow enough that the
+node went NotReady for a moment, and Kubernetes started taint-based evictions (LiteLLM and
+Postgres were recreated). Swap files also ate the Mac disk again: it went to 100%, Colima's
+data disk got write errors and was remounted read-only (fixed with `e2fsck` and a VM
+restart, no data lost). Working rules on this machine: nothing else in Docker while the
+platform runs, Ollama unloads the model after 5 idle minutes (default `keep_alive`), and
+`df -h ~` above 5 GB free. A real deployment would put the gateway, the cluster and the
+model on separate machines; the gateway itself needs ~0.7 GB, not a GPU.
 
 ## Secrets
 

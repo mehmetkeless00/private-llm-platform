@@ -21,7 +21,8 @@ REPO_URL=$(sed -n 's/^ *repoURL: *//p' 05-platform/argocd/root.yaml | head -1)
 step() { printf '\n== %s\n' "$*"; }
 
 step "1/5 VM and cluster"
-colima status >/dev/null 2>&1 || colima start --cpu 4 --memory 4 --vm-type vz
+# 5 GB: the LiteLLM proxy (~625 MB) does not fit next to the rest in 4 GB (05 README, Day 5)
+colima status >/dev/null 2>&1 || colima start --cpu 4 --memory 5 --vm-type vz
 if ! k3d cluster list "$CLUSTER" >/dev/null 2>&1; then
   k3d cluster create "$CLUSTER" --servers 1 --agents 0 \
     --k3s-arg "--disable=traefik@server:0" --api-port 127.0.0.1:6550 --wait

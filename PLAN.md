@@ -234,9 +234,9 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Dashboard screenshot under load (reuse Week 1 load-test script)
 
 ### Day 5 — Gateway, auth & rate limiting  🏁 Milestone 5
-- [ ] LiteLLM proxy (+ small Postgres) as the single OpenAI-compatible entry point (prepared + validated offline in `argocd/staged/`; deploy waits for ≥ 5 GB free disk)
+- [x] LiteLLM proxy (+ small Postgres) as the single OpenAI-compatible entry point (deployed by Argo CD; needed a 5 GB VM, see 05 README "What deploying it took")
 - [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up) (in the values: llama3.2-3b + nomic-embed-text; vLLM route commented)
-- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (`gateway/smoke.sh` written; ServiceMonitor on)
+- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (keys/RPM/budgets verified live by `gateway/smoke.sh`: 401/429/403/422; `/metrics` open to Prometheus; Grafana panel not yet)
 - ✅ No key → 401; over limit → 429; valid key → answer
 - [x] Milestone interview (3 questions) (single owner in GitOps, TTFT vs throughput under queueing, why limits live in the gateway)
 
