@@ -608,3 +608,29 @@ otherwise trigger DataParallel on a 4-bit model) and loads with `device_map={"":
 
 **Learned:** a silent config mismatch does not crash, it just makes the model worse. Compare
 outputs of two runtimes on the same prompt with greedy decoding before trusting an export.
+
+## 2026-12-05 — Week 4, Day 4: Kaggle T4 smoke test (QLoRA + vLLM LoRA)
+`SMOKE=1` on a free Kaggle T4 (16 GB, capability 7.5): 10 QLoRA steps, vLLM 0.34 with
+`--enable-lora`, 4 evals on 5 listings, merge, pack. **Passed end to end after 4 fixes.**
+Setup (two uv venvs) ~3 min, 3B download 40 s.
+
+Bugs found on the GPU (none were visible in the laptop dry run, which runs on CPU in fp32):
+1. `torch.cuda.is_bf16_supported()` says True on a T4 (counts emulation) → bf16 chosen →
+   TRL's chunked loss kernel crashed (16-bit → fp32 matmul needs capability ≥ 8.0).
+   Fix: `including_emulation=False` → fp16 on T4; and TRL's `_MM_OUT_DTYPE` off below sm80.
+2. TRL 1.19 casts LoRA weights of a 4-bit model to bf16 unconditionally (QLoRA paper,
+   assumes A100). fp16 training uses a GradScaler, which cannot unscale bf16 grads → crash
+   at the first optimizer step. Fix: cast the 392 LoRA tensors back to fp32 (PEFT default).
+3. Kaggle exports `MPLBACKEND=module://matplotlib_inline...` to child processes → plot
+   crashed. Fix: `MPLBACKEND=Agg` in the script.
+4. Kaggle notebooks pin the dataset version: a new upload is not used until the input is
+   updated in the notebook.
+
+Numbers (5 listings → only "it runs", not a comparison):
+- Training: ~11 s/step (16 examples/step) → full run 375 steps ≈ 70 min. Loss already
+  0.15 at step 1 (the model knows JSON), 0.05 after 10 steps; val loss 0.034 → 0.027.
+- Adapter 93 MB (fp32 LoRA weights, r=16, 7 linear layers). Merged fp16 model 6.43 GB.
+- vLLM latency: ~2.0 s/listing base, 3.4 s with the adapter. Not the 0.3-0.5 s I expected:
+  fp16 3B on a T4 decodes ~37 ms/token (Week 2: FP16 TPOT 36.7 ms) × ~60 answer tokens;
+  the LoRA path adds ~60% on a T4. Full eval: 4 × 200 sequential ≈ 30 min.
+- Fine-tuned after only 10 steps: 0 hallucinated pets/state on the 5 listings (base: 5).
