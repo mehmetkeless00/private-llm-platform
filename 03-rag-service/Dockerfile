@@ -5,7 +5,9 @@
 # final stage copies only that venv + the code onto a fresh slim base.
 
 FROM python:3.12-slim AS build
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore \
+    PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10
+# (long timeout + retries: a slow network timed out a 7 MB wheel at the default 15 s)
 RUN python -m venv /opt/venv
 # requirements.lock = pyproject.toml dependencies with every version pinned (pip-compile).
 COPY requirements.lock .
