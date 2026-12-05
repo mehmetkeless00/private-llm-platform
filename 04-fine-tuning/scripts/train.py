@@ -118,6 +118,8 @@ def main() -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model_kwargs = {"dtype": dtype}
+    if device == "cuda":
+        model_kwargs["device_map"] = {"": 0}  # whole model on GPU 0 (4-bit weights load there)
     if args.qlora:
         from transformers import BitsAndBytesConfig
 

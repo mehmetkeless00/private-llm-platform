@@ -35,6 +35,8 @@ checkpoints/
 adapters/
 results-dryrun/
 gpu-day-*.tgz
+kaggle-upload/
+results-smoke/
 .venv-*/
 outputs/
 wandb/

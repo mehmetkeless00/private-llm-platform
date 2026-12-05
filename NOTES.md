@@ -565,3 +565,26 @@ This is the bar for the fine-tuned model.
 
 **Next:** Day 4 GPU day. Free option first: Kaggle T4 (QLoRA 3B fits in 16 GB; ~2 epochs
 of 1.35 M tokens). Needs: an HF *write* token only if the adapter should go to the Hub.
+
+## 2026-12-05 — Week 4, Day 4 prep: few-shot ablation + Kaggle runbook
+**Few-shot k = 1 / 3 / 5** (Ollama `llama3.2:3b`, same 200 test listings):
+
+| | zero-shot | k = 1 | k = 3 | k = 5 |
+|---|---|---|---|---|
+| F1 | 0.67 | 0.746 | 0.757 | 0.782 |
+| Hallucination | 46% | 27.6% | 25.0% | 23.5% |
+| All fields correct | 4.5% | 19.5% | 23.0% | 28.5% |
+| s / listing | 3.1 | 3.9 | 6.2 | 8.2 |
+
+- One example gives most of the gain; after that quality grows slowly and latency linearly.
+- `pets_allowed` F1 stays ~0.30 for every k → the clearest test for fine-tuning.
+- The fine-tuned model is compared against k = 3 (as planned) and k = 5 (best prompt-only).
+
+**Kaggle prep** (`gpu/KAGGLE.md`): the repo is private, so the folder goes up as a private
+Kaggle dataset (`gpu/make_kaggle_bundle.sh`, 1.2 MB). The two venvs (~10 GB) live in `/tmp`
+because `/kaggle/working` (20 GB) is the saved output. `SMOKE=1` = 10 QLoRA steps + 5-listing
+evals (~15 min) before the real commit run. Training is pinned to GPU 0 (`T4 x2` would
+otherwise trigger DataParallel on a 4-bit model) and loads with `device_map={"": 0}`.
+
+**Problem:** the 5-shot run stopped at 155/200 when the session ended; the resume
+(`.partial.jsonl`) finished the remaining 45 without redoing the rest.

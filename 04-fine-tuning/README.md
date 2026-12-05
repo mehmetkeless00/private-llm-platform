@@ -37,6 +37,7 @@ state. Scored per field on a held-out test set of 200 listings: base model vs ba
 | `scripts/train.py` | LoRA / QLoRA SFT (TRL + PEFT), loss mask check, adapter + loss log |
 | `scripts/rescore.py` | Re-score saved answers after a label fix, without calling the model |
 | `gpu/run_gpu_day.sh` | GPU day: setup → train → vLLM `--enable-lora` → 3 evals → `.tgz`; `DRY_RUN=1` on the laptop |
+| `gpu/KAGGLE.md`, `gpu/make_kaggle_bundle.sh` | Kaggle T4 runbook; zip of the tracked files for a private Kaggle dataset |
 | `scripts/plot.py` | `loss <run>`: train/val loss curve; `compare <labels>`: F1 per field + hallucination → `results/plots/` |
 | `scripts/analyze_errors.py` | Outcome table per field, most common hallucinated values, failure examples; compares runs |
 | `tests/` | Label rules and metric edge cases (`pytest`) |
@@ -130,6 +131,24 @@ pets from 165 to 90 once the model *saw* listings where those fields stay null. 
 a 3x longer prompt (2x slower here, and more KV cache per request on a server). This is the
 bar the fine-tuned model has to beat: the same behaviour without the extra prompt.
 
+### How many examples? (k = 1, 3, 5)
+
+Same 200 listings, `--fewshot 1/3/5` (`results/base-rag-{1,3,5}shot.json`).
+
+| | zero-shot | k = 1 | k = 3 | k = 5 |
+|---|---|---|---|---|
+| Micro F1 | 0.67 | 0.746 | 0.757 | **0.782** |
+| Hallucination rate | 46% | 27.6% | 25.0% | **23.5%** |
+| All 7 fields correct | 4.5% | 19.5% | 23.0% | **28.5%** |
+| Seconds per listing | 3.1 | 3.9 | 6.2 | 8.2 |
+| F1 pets / price | 0.14 / 0.61 | 0.31 / 0.59 | 0.31 / 0.63 | 0.30 / 0.71 |
+
+- The first example does most of the work: hallucination 46% → 28% for +0.8 s.
+- More examples keep helping, but slowly, and latency grows with every example (prefill of a
+  longer prompt). k = 5 is the strongest prompt-only baseline: F1 0.78 at 2.7x the latency.
+- `pets_allowed` stays at F1 ≈ 0.30 for every k: more examples do not teach the model to
+  leave it null. This is the field to watch in the fine-tuned results.
+
 ## Training setup (Day 3)
 
 One code path for laptop and GPU: TRL `SFTTrainer` + PEFT (`scripts/train.py`); the GPU run
@@ -159,10 +178,14 @@ Apple MPS stalled after the first batch, so the dry run uses `--cpu`.
 
 ### GPU day (Day 4)
 
+Free Kaggle T4 first: step-by-step in [gpu/KAGGLE.md](gpu/KAGGLE.md) (the folder is
+uploaded as a private dataset with `gpu/make_kaggle_bundle.sh`, the venvs live in `/tmp`).
+On a RunPod pod or any Linux + CUDA machine:
+
 ```bash
-# Kaggle T4 notebook or RunPod pod (Linux + CUDA):
 git clone <repo> && cd private-llm-platform/04-fine-tuning
 export HF_REPO=<user>/listings-lora HF_TOKEN=...   # optional, write token, only to push
+SMOKE=1 bash gpu/run_gpu_day.sh                   # ~15 min: 10 QLoRA steps, 5-listing evals
 bash gpu/run_gpu_day.sh                           # setup, train, serve, eval, pack
 # then download gpu-day-llama3b-r16.tgz and STOP the GPU
 ```
