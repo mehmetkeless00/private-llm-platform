@@ -1,0 +1,23 @@
+# App of apps: the only object applied by hand (bootstrap). It watches argocd/apps/ in git;
+# every Application file added there is created and kept in sync by Argo CD.
+#   kubectl apply -f 05-platform/argocd/root.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io   # deleting root deletes the child Applications
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:mehmetkeless00/private-llm-platform.git
+    targetRevision: main
+    path: 05-platform/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true      # an Application file removed from git is removed from the cluster
+      selfHeal: true   # manual changes to child Applications are reverted

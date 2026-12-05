@@ -1,0 +1,25 @@
+# The app stack (ollama-api, rag-service, Qdrant) from the umbrella Helm chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: llm-platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:mehmetkeless00/private-llm-platform.git
+    targetRevision: main
+    path: 05-platform/charts/llm-platform
+    helm:
+      releaseName: llm          # same name as the earlier `helm install`: same object names
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: llm
+  syncPolicy:
+    automated:
+      prune: true      # objects removed from the chart are deleted
+      selfHeal: true   # `kubectl edit` drift is reverted to what git says
+    syncOptions:
+      - CreateNamespace=true

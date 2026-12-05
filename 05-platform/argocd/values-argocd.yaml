@@ -1,0 +1,36 @@
+# Minimal Argo CD for an 8 GB laptop: single replicas, no SSO (Dex), no notifications,
+# no ApplicationSet controller (app-of-apps needs only Applications), no HA Redis.
+# Install: helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+#            --version 10.20.4 -f 05-platform/argocd/values-argocd.yaml
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+redis-ha:
+  enabled: false
+configs:
+  params:
+    server.insecure: true          # TLS ends at kubectl port-forward on localhost
+    timeout.reconciliation: 60s    # poll git every 60 s (default 180 s): faster demo loop
+  cm:
+    # resource tracking by annotation: Argo CD does not overwrite the
+    # app.kubernetes.io/instance label that the charts use in their selectors
+    application.resourceTrackingMethod: annotation
+controller:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 768Mi}
+repoServer:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+server:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+redis:
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}
