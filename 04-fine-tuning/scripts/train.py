@@ -187,6 +187,17 @@ def main() -> None:
         processing_class=tokenizer,
         peft_config=lora,
     )
+    if args.qlora and dtype == torch.float16:
+        # TRL 1.19 casts the LoRA weights of a 4-bit model to bf16 unconditionally (QLoRA
+        # paper default, assumes an A100-class GPU). fp16 training (T4) uses a GradScaler,
+        # which cannot unscale bf16 gradients -> crash at the first optimizer step. Keep the
+        # trainable weights in fp32 (PEFT's own default); matmuls still run in fp16.
+        n = 0
+        for param in trainer.model.parameters():
+            if param.requires_grad and param.dtype != torch.float32:
+                param.data = param.data.float()
+                n += 1
+        print(f"fp16 run: {n} LoRA tensors cast back from TRL's bf16 to fp32")
     trainer.model.print_trainable_parameters()
     mask_share = check_loss_mask(trainer, tokenizer)
 
