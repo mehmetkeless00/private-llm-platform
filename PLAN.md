@@ -221,8 +221,8 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ `helm install` brings up the full app stack in k3d
 
 ### Day 3 — GitOps with ArgoCD + CI
-- [ ] GitHub Actions: build & push images to GHCR on push to `main`
-- [ ] ArgoCD (minimal install) with an app-of-apps pointing at `05-platform/`
+- [x] GitHub Actions: build & push images to GHCR on push to `main` (tests first; amd64 + arm64; tags = short SHA + `main`)
+- [x] ArgoCD (minimal install) with an app-of-apps pointing at `05-platform/` (read-only deploy key; EndpointSlice exclusion override)
 - ✅ Change a value in git → ArgoCD syncs it to the cluster
 
 ### Day 4 — Monitoring

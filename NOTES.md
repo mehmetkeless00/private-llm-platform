@@ -664,3 +664,14 @@ Numbers (5 listings → only "it runs", not a comparison):
   rag-service was not-ready (503) and recovered without a restart.
 - Mistake: put `charts/` into `.helmignore` to keep the subchart tgz out of git → Helm then
   could not see the dependency. `.helmignore` is for packaging; git ignores belong in `.gitignore`.
+
+## 2026-12-05 — Week 5, Day 3: CI + GitOps
+- GitHub Actions `images.yml`: ruff + pytest matrix (~20 s), then multi-arch build (QEMU)
+  → GHCR, tags short SHA + `main`, GHA layer cache. First run green in 3m41s.
+- Argo CD 3.6 (chart 10.20.4), minimal; root app-of-apps → `argocd/apps/llm-platform.yaml`.
+  Private repo via a read-only deploy key (private key only in the cluster Secret).
+- Git → cluster 142 s (polling 60 s + jitter); self-heal reverted a manual scale in 2 s.
+- Gotchas: Argo CD's default exclusions include EndpointSlice → host-Ollama slice never
+  applied; server-side defaults (protocol, conditions) → permanent OutOfSync until written
+  explicitly; chart version in pod labels → restarts on every chart bump.
+- Cluster still uses imported local images; GHCR pull needs a read:packages token (owner).

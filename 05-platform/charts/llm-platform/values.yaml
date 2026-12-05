@@ -2,8 +2,13 @@
 # Override per environment with -f values-<env>.yaml or --set.
 
 image:
+  # "" = local images loaded with `k3d image import`. CI images: registry: ghcr.io/<owner>,
+  # tag: <short commit SHA>, plus imagePullSecrets (GHCR packages of a private repo are
+  # private; needs a token with read:packages).
+  registry: ""
   tag: dev                    # one tag for both app images (built from the same commit)
-  pullPolicy: IfNotPresent    # k3d: images are imported, there is no registry
+  pullPolicy: IfNotPresent
+imagePullSecrets: []          # e.g. [{name: ghcr-pull}]
 
 # Ollama on the host, exposed in-cluster as Service "ollama" (no selector + EndpointSlice).
 # Apps must use the FQDN: Ollama answers 403 to Host headers it does not know

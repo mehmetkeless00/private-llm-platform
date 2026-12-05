@@ -26,17 +26,23 @@ spec:
     matchLabels: {{- include "llm-platform.selector" $ctx | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "llm-platform.labels" $ctx | nindent 8 }}
+      # pod labels: no chart/app version, otherwise every chart bump restarts all pods
+      labels:
+        {{- include "llm-platform.selector" $ctx | nindent 8 }}
+        app.kubernetes.io/part-of: llm-platform
       annotations:
         # env comes from the ConfigMap, which does not restart pods by itself: a hash of
         # it in the pod template makes `helm upgrade` roll the pods when config changes.
         checksum/config: {{ toYaml $config | sha256sum }}
     spec:
       automountServiceAccountToken: false
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext: {{- toYaml $.Values.podSecurityContext | nindent 8 }}
       containers:
         - name: {{ $name }}
-          image: "{{ $app.image }}:{{ $.Values.image.tag }}"
+          image: "{{ with $.Values.image.registry }}{{ . }}/{{ end }}{{ $app.image }}:{{ $.Values.image.tag }}"
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           ports:
             - name: http
