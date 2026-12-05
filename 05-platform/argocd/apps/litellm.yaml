@@ -47,6 +47,17 @@ spec:
         # The schema migration Job is an Argo CD PreSync hook. If Postgres is not ready yet
         # on the very first sync, the Job's own retries + the Application retry cover it.
         migrationJob:
+          # Default entrypoint = migrate, then `prisma generate` (a Node process) while the
+          # Python one (~600 MB) is still resident: OOMKilled at 768Mi on every attempt.
+          # Generate is optional (the client is baked into the image; the upstream script
+          # only logs its failure), so run just the migration step.
+          command:
+            - python
+            - -c
+            - >-
+              import sys, os; sys.path.insert(0, os.path.abspath("./"));
+              from litellm.proxy.proxy_cli import run_server;
+              run_server(("--skip_server_startup",), standalone_mode=False)
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {memory: 768Mi}
