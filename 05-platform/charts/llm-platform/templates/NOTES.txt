@@ -1,0 +1,5 @@
+llm-platform {{ .Chart.Version }} installed in namespace {{ .Release.Namespace }}.
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/ollama-api 18000:8000
+  KEY=$(kubectl -n {{ .Release.Namespace }} get secret ollama-api-keys -o jsonpath='{.data.API_KEYS}' | base64 -d)
+  curl -s localhost:18000/chat -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d '{"message":"hi"}'

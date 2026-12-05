@@ -56,3 +56,6 @@ qdrant_data/
 
 # downloaded reranker / embedding model files (fastembed)
 model_cache/
+
+# Helm subchart downloads (helm dependency build recreates them from Chart.lock)
+05-platform/charts/*/charts/

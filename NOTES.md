@@ -651,3 +651,16 @@ Numbers (5 listings → only "it runs", not a comparison):
   (2.9 GB) loaded.
 - Side effect: the compose `model_cache` volume was created for UID 1000; the image now uses
   10001, so only the optional reranker download would need `docker volume rm rag_model_cache`.
+
+## 2026-12-05 — Week 5, Day 2: Helm
+- Umbrella chart `05-platform/charts/llm-platform`: apps from one template looped over
+  `values.apps`, host Ollama as Service + EndpointSlice, official Qdrant chart 1.20.3 as a
+  dependency (StatefulSet + 1 Gi PVC, `fullnameOverride: qdrant`).
+- `checksum/config` annotation: a ConfigMap change rolls the pods on `helm upgrade`
+  (tested with RETRIEVAL=dense, then `helm rollback llm 1`).
+- API-key Secret stays outside the chart: a template-generated random value would change on
+  every render, and ArgoCD (Day 3) renders with `helm template`, where `lookup` is empty.
+- PVC check: delete `qdrant-0` → recreated on the same volume → still 2 chunks. Meanwhile
+  rag-service was not-ready (503) and recovered without a restart.
+- Mistake: put `charts/` into `.helmignore` to keep the subchart tgz out of git → Helm then
+  could not see the dependency. `.helmignore` is for packaging; git ignores belong in `.gitignore`.

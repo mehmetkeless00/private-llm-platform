@@ -1,0 +1,77 @@
+# Defaults for the laptop (k3d on Colima, Ollama on the macOS host).
+# Override per environment with -f values-<env>.yaml or --set.
+
+image:
+  tag: dev                    # one tag for both app images (built from the same commit)
+  pullPolicy: IfNotPresent    # k3d: images are imported, there is no registry
+
+# Ollama on the host, exposed in-cluster as Service "ollama" (no selector + EndpointSlice).
+# Apps must use the FQDN: Ollama answers 403 to Host headers it does not know
+# (DNS-rebinding protection; accepts IPs, localhost, *.local, *.internal).
+ollama:
+  external:
+    enabled: true
+    address: 192.168.5.2      # the macOS host as seen from the Colima VM
+    port: 11434
+  model: llama3.2:3b
+  embedModel: nomic-embed-text
+
+# Shared pod/container hardening for both apps.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: ["ALL"]}
+
+apps:
+  ollama-api:
+    enabled: true
+    image: ollama-api
+    port: 8000
+    replicas: 1
+    env:
+      MODEL: "{{ .Values.ollama.model }}"
+      OLLAMA_URL: "{{ include \"llm-platform.ollamaUrl\" . }}"
+    # API keys are NOT in git: a Secret created outside Helm (scripts/up.sh generates a
+    # random key). Helm only references it.
+    secretEnv:
+      API_KEYS: {secret: ollama-api-keys, key: API_KEYS}
+    resources:
+      requests: {cpu: 50m, memory: 96Mi}
+      limits: {memory: 256Mi}
+    extraVolumes: []
+
+  rag-service:
+    enabled: true
+    image: rag-service
+    port: 8001
+    replicas: 1
+    env:
+      OLLAMA_URL: "{{ include \"llm-platform.ollamaUrl\" . }}"
+      QDRANT_URL: "http://qdrant:6333"
+      CHAT_MODEL: "{{ .Values.ollama.model }}"
+      EMBED_MODEL: "{{ .Values.ollama.embedModel }}"
+      RETRIEVAL: hybrid+region
+    secretEnv: {}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+    extraVolumes:
+      - {name: model-cache, mountPath: /app/model_cache}   # reranker download (emptyDir)
+
+# Official Qdrant chart (subchart). fullnameOverride keeps the Service name "qdrant".
+qdrant:
+  enabled: true
+  fullnameOverride: qdrant
+  image:
+    tag: v1.20.3
+  persistence:
+    size: 1Gi                 # k3d local-path provisioner: a directory on the node
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}

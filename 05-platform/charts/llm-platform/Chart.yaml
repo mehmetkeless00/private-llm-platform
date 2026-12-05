@@ -1,0 +1,11 @@
+apiVersion: v2
+name: llm-platform
+description: Private LLM platform apps (Ollama API gateway, RAG service) + Qdrant
+type: application
+version: 0.1.0          # chart version: bump on any template/values change
+appVersion: "0.1.0"     # version of the app images
+dependencies:
+  - name: qdrant
+    version: 1.20.3     # chart 1.20.3 = Qdrant v1.20.3, the qdrant-client minor in rag-service
+    repository: https://qdrant.github.io/qdrant-helm
+    condition: qdrant.enabled

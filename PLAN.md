@@ -216,8 +216,8 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Both services run in k3d and answer via `kubectl port-forward`
 
 ### Day 2 — Helm
-- [ ] Helm chart(s) for the services: Deployment, Service, ConfigMap, Secret, probes, resources
-- [ ] Qdrant via its official Helm chart with a PVC
+- [x] Helm chart(s) for the services: Deployment, Service, ConfigMap, Secret, probes, resources (umbrella chart `llm-platform`, one generic app template, config checksum rollouts; Secret created outside Helm)
+- [x] Qdrant via its official Helm chart with a PVC (chart 1.20.3, 1 Gi local-path PVC; data survives pod deletion)
 - ✅ `helm install` brings up the full app stack in k3d
 
 ### Day 3 — GitOps with ArgoCD + CI

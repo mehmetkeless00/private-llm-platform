@@ -1,0 +1,92 @@
+{{- /*
+One template for every app under .Values.apps: ConfigMap (plain env), Deployment, Service.
+Env values may contain templates ("{{ .Values.ollama.model }}"), rendered with tpl.
+*/ -}}
+{{- range $name, $app := .Values.apps }}
+{{- if $app.enabled }}
+{{- $ctx := dict "name" $name "root" $ }}
+{{- $config := dict }}
+{{- range $k, $v := $app.env }}{{ $_ := set $config $k (tpl (toString $v) $) }}{{ end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels: {{- include "llm-platform.labels" $ctx | nindent 4 }}
+data: {{- toYaml $config | nindent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "llm-platform.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $app.replicas }}
+  selector:
+    matchLabels: {{- include "llm-platform.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "llm-platform.labels" $ctx | nindent 8 }}
+      annotations:
+        # env comes from the ConfigMap, which does not restart pods by itself: a hash of
+        # it in the pod template makes `helm upgrade` roll the pods when config changes.
+        checksum/config: {{ toYaml $config | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $app.image }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port }}
+          envFrom:
+            - configMapRef:
+                name: {{ $name }}
+          {{- with $app.secretEnv }}
+          env:
+            {{- range $var, $ref := . }}
+            - name: {{ $var }}
+              valueFrom:
+                secretKeyRef: {name: {{ $ref.secret }}, key: {{ $ref.key }}}
+            {{- end }}
+          {{- end }}
+          # liveness = process alive (no dependency check -> no restart loops);
+          # readiness = dependencies reachable (Ollama / Qdrant) -> traffic only then.
+          livenessProbe:
+            httpGet: {path: /live, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          resources: {{- toYaml $app.resources | nindent 12 }}
+          securityContext: {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- range $app.extraVolumes }}
+            - {name: {{ .name }}, mountPath: {{ .mountPath }}}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- range $app.extraVolumes }}
+        - name: {{ .name }}
+          emptyDir: {}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "llm-platform.labels" $ctx | nindent 4 }}
+spec:
+  selector: {{- include "llm-platform.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.port }}
+      targetPort: http
+{{- end }}
+{{- end }}

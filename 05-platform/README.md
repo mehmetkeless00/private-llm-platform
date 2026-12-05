@@ -6,7 +6,7 @@ and rate limiting.
 
 Status: Week 5 in progress — see [`PLAN.md`](../PLAN.md).
 
-## Architecture (Day 1)
+## Architecture
 
 ```
 macOS host (8 GB)
@@ -16,7 +16,7 @@ macOS host (8 GB)
         └── namespace llm
             ├── ollama-api   Deployment  → Service :8000   (01-ollama-api image)
             ├── rag-service  Deployment  → Service :8001   (03-rag-service image)
-            ├── qdrant       Deployment  → Service :6333   (emptyDir; PVC on Day 2)
+            ├── qdrant       StatefulSet → Service :6333   (official chart, 1 Gi PVC)
             └── ollama       Service without selector + EndpointSlice → 192.168.5.2:11434
 ```
 
@@ -31,7 +31,7 @@ brew install k3d kubectl helm                  # once
 colima start --cpu 4 --memory 4 --vm-type vz
 k3d cluster create llm --servers 1 --agents 0 \
   --k3s-arg "--disable=traefik@server:0" --api-port 127.0.0.1:6550 --wait
-bash 05-platform/scripts/day1-up.sh            # build, import, secret, apply, wait
+bash 05-platform/scripts/up.sh                 # build, import, secret, helm upgrade --install
 
 kubectl -n llm port-forward svc/ollama-api 18000:8000 &
 KEY=$(kubectl -n llm get secret ollama-api-keys -o jsonpath='{.data.API_KEYS}' | base64 -d)
@@ -59,7 +59,7 @@ curl -s localhost:18000/chat -H "Authorization: Bearer $KEY" \
 - Numeric UID: Kubernetes `runAsNonRoot` can only verify a number, not a user name.
 - Exec-form `CMD`: uvicorn is PID 1 and gets SIGTERM directly → graceful shutdown.
 
-**Pod hardening** (`manifests/30-*.yaml`, `40-*.yaml`): `runAsNonRoot`, read-only root
+**Pod hardening** (now in the Helm chart): `runAsNonRoot`, read-only root
 filesystem (writable `emptyDir` only for `/tmp` and the model cache), all Linux
 capabilities dropped, no privilege escalation, `seccompProfile: RuntimeDefault`, no
 ServiceAccount token. Memory requests + limits; CPU requests only (a CPU limit would
@@ -97,3 +97,37 @@ About 2.8 GB of the VM is still free for Helm releases, ArgoCD, monitoring and L
 
 **Check:** no key → 401; `/chat` answers through the cluster; RAG ingests a PDF (2 chunks)
 and answers with a cited source, all via `kubectl port-forward`.
+
+## Day 2: Helm
+
+`charts/llm-platform/` is an umbrella chart: the two apps from one template, plus the
+official Qdrant chart as a dependency. The Day 1 plain manifests were removed (git history).
+
+| Object | From |
+|---|---|
+| `ollama-api`, `rag-service`: ConfigMap + Deployment + Service | `templates/apps.yaml`, looped over `values.apps` |
+| `ollama` Service + EndpointSlice (host Ollama) | `templates/ollama-external.yaml` |
+| `qdrant` StatefulSet + 1 Gi PVC + Service | `qdrant/qdrant` chart 1.20.3 (`fullnameOverride: qdrant`) |
+| `ollama-api-keys` Secret | **not in Helm/git**: `scripts/up.sh` creates it with a random key |
+
+Design choices:
+- **One generic app template.** Adding a third service = a new entry under `apps:` in
+  `values.yaml`. Env values may contain templates (`"{{ .Values.ollama.model }}"`), so the
+  model name and the Ollama URL are set once.
+- **Plain config in a ConfigMap, the key in a Secret.** A ConfigMap change does not restart
+  pods by itself; the pod template carries `checksum/config` (sha256 of the ConfigMap), so
+  `helm upgrade` with new config rolls the pods. Tested: `RETRIEVAL=dense` → new rag pod →
+  `helm rollback llm 1` → back to `hybrid+region`.
+- **Secret outside the chart.** A random value generated in a template would change on every
+  render (and ArgoCD renders with `helm template`, where `lookup` does not work), so the
+  chart only references an existing Secret.
+- **Labels:** recommended `app.kubernetes.io/*` labels; the selector uses only
+  `name` + `instance`, because a Deployment selector is immutable after the first install.
+- **Qdrant pinned to chart 1.20.3 / Qdrant v1.20.3**, same minor as `qdrant-client`.
+  `Chart.lock` is committed; the downloaded `charts/*.tgz` is git-ignored
+  (`helm dependency build` restores it).
+
+**Persistence check:** ingest a PDF (2 chunks) → `kubectl delete pod qdrant-0` → the
+StatefulSet recreates it on the same PVC → `/health` still reports 2 chunks. While Qdrant was
+restarting, rag-service readiness went to 503 (`vector store unavailable`) and came back
+without a restart.

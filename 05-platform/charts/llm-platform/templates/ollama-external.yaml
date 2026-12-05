@@ -1,0 +1,31 @@
+{{- if .Values.ollama.external.enabled }}
+# Ollama runs outside the cluster (macOS host, Metal GPU). A selector-less Service + a
+# hand-written EndpointSlice give it a normal DNS name. On a GPU cluster, disable this and
+# point the apps at a vLLM Service instead.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  labels:
+    app.kubernetes.io/name: ollama
+    app.kubernetes.io/part-of: llm-platform
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.ollama.external.port }}
+      targetPort: {{ .Values.ollama.external.port }}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: ollama-external
+  labels:
+    kubernetes.io/service-name: ollama
+    app.kubernetes.io/part-of: llm-platform
+addressType: IPv4
+ports:
+  - name: http
+    port: {{ .Values.ollama.external.port }}
+endpoints:
+  - addresses: [{{ .Values.ollama.external.address | quote }}]
+{{- end }}
