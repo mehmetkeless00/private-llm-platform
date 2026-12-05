@@ -46,8 +46,10 @@ def device_and_dtype(force_cpu: bool) -> tuple[str, torch.dtype]:
     if force_cpu:
         return "cpu", torch.float32
     if torch.cuda.is_available():
-        # T4 (compute capability 7.5) has no bf16 -> fp16; A100/L4/L40S/H100 -> bf16
-        return "cuda", torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        # T4 (compute capability 7.5) has no bf16 -> fp16; A100/L4/L40S/H100 -> bf16.
+        # including_emulation=False: the default answers True on a T4 (bf16 emulated, slow)
+        bf16 = torch.cuda.is_bf16_supported(including_emulation=False)
+        return "cuda", torch.bfloat16 if bf16 else torch.float16
     if torch.backends.mps.is_available():
         return "mps", torch.float32  # fp16 training on MPS is unstable; tiny model anyway
     return "cpu", torch.float32
@@ -115,6 +117,15 @@ def main() -> None:
     print(f"device={device} dtype={dtype} model={args.model} qlora={args.qlora}")
     if args.qlora and device != "cuda":
         sys.exit("--qlora needs a CUDA GPU (bitsandbytes 4-bit); use plain LoRA on the laptop")
+
+    if device == "cuda" and torch.cuda.get_device_capability()[0] < 8:
+        # TRL 1.19's chunked loss kernel calls a 16-bit x 16-bit -> fp32 matmul that needs
+        # compute capability >= 8.0 and does not check it (crashed on the Kaggle T4).
+        # This flag makes it upcast to fp32 first: same result, a bit slower.
+        import trl.kernels.chunked_logprob as chunked
+
+        chunked._MM_OUT_DTYPE = False
+        print("compute capability < 8.0: TRL chunked loss falls back to fp32 matmuls")
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model_kwargs = {"dtype": dtype}

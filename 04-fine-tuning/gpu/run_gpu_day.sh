@@ -87,7 +87,7 @@ fi
 
 if has serve; then
   log "start vLLM: base model + adapter 'listings-lora'"
-  DTYPE=$("$PY" -c "import torch; print('bfloat16' if torch.cuda.is_bf16_supported() else 'half')")
+  DTYPE=$("$PY" -c "import torch; print('bfloat16' if torch.cuda.is_bf16_supported(including_emulation=False) else 'half')")
   "$VENV_DIR/.venv-serve/bin/vllm" serve "$BASE_MODEL" --port "$PORT" --dtype "$DTYPE" \
     --max-model-len 4096 --gpu-memory-utilization 0.85 --seed 0 \
     --enable-lora --max-lora-rank 16 --lora-modules "listings-lora=adapters/$RUN" \
