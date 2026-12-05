@@ -9,6 +9,7 @@
 #   3. Secrets that must not be in git (bootstrap-secrets.sh)
 #   4. Argo CD + the read-only deploy key for this private repo
 #   5. the root Application; from here on Argo CD deploys everything from git
+#      (+ the rag-service gateway key, once the gateway is up: gateway/service-keys.sh)
 #
 # Since Day 3 Argo CD owns the releases: this script never runs `helm install` for the
 # apps. To change what runs, change git and push.
@@ -78,6 +79,16 @@ for _ in $(seq 1 90); do
   status=$(kubectl -n argocd get applications.argoproj.io \
     -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status} {end}')
   printf '\r%-110s' "$status"
+  # rag-service needs a gateway key, and only the running gateway can issue one. Until the
+  # Secret exists its pod waits in CreateContainerConfigError; kubelet retries on its own.
+  if [[ "$status" == *"litellm=Synced/Healthy"* ]] &&
+     ! kubectl -n llm get secret rag-service-llm-key >/dev/null 2>&1; then
+    printf '\n'
+    kubectl -n gateway port-forward svc/litellm 14000:4000 >/dev/null 2>&1 & pf=$!
+    for _ in $(seq 1 20); do curl -sf localhost:14000/health/liveliness >/dev/null && break; sleep 1; done
+    bash 05-platform/gateway/service-keys.sh || true   # retried on the next loop if it failed
+    kill "$pf" 2>/dev/null || true
+  fi
   if [[ -n "$status" ]] && ! grep -qvE '=Synced/Healthy$' <<<"$(tr ' ' '\n' <<<"${status% }")"; then
     printf '\n\nall Applications Synced/Healthy\n'
     kubectl get pods -A --field-selector=status.phase!=Succeeded | grep -v kube-system

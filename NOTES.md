@@ -737,3 +737,15 @@ Numbers (5 listings → only "it runs", not a comparison):
   picked it (not the pod limit). 5 GB VM + Ollama 2.4 GB on an 8 GB Mac → 6-7 GB swap,
   node NotReady, taint evictions, disk full again → Colima data disk read-only (e2fsck).
   Lesson: measure RSS of every component and budget the *host*, not just the pods.
+
+### 2026-12-06 early: RAG through the gateway, e2e passes
+
+- rag-service now calls chat + embeddings through LiteLLM with its own virtual key (team
+  `platform-services`). Images rebuilt for d571b2e and loaded with `docker save | ctr import`;
+  `up.sh` now does the same, and creates the service key once the gateway is up (a fresh
+  cluster would otherwise wait forever on rag-service's missing Secret).
+- `e2e.sh` 8/8: 401 without key, team key chats, upload → cited answer (350 pounds),
+  rag-service key spend grew, RAG timings and gateway `up` in Prometheus.
+- First run failed with 502: Ollama loading on an 8 GB Mac stalled the whole VM (all probes
+  timed out together). Lesson: a 502 from a healthy-looking service can be the *host*, not
+  the code. Check events across namespaces before debugging the app.

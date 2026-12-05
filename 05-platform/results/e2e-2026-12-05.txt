@@ -1,0 +1,13 @@
+== 1. gateway
+PASS  no key -> 401  (401)
+PASS  team key -> chat answer  "ready"
+== 2. RAG: upload -> cited answer
+PASS  upload -> 201  (201)
+PASS  answer has the fact  "The pet deposit at Harbourview Lettings is 350 pounds. [1]"
+PASS  answer cites the document  
+== 3. the RAG answer went through the gateway
+PASS  rag-service key spend grew  ($1.28e-06 -> $2.92e-06)
+== 4. metrics in Prometheus
+PASS  RAG stage timings scraped  
+PASS  gateway target up  
+== 0 failed

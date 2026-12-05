@@ -42,7 +42,9 @@ bash 05-platform/scripts/up.sh                 # from zero to everything Synced/
    and imports them into k3d;
 3. creates the Secrets that are not in git (`scripts/bootstrap-secrets.sh`);
 4. installs Argo CD and, once per cluster, a read-only deploy key for this private repo;
-5. applies `argocd/root.yaml` and waits until every Application is Synced + Healthy.
+5. applies `argocd/root.yaml` and waits until every Application is Synced + Healthy;
+   as soon as the gateway is up it creates rag-service's gateway key
+   (`gateway/service-keys.sh`), which rag-service needs to start.
 
 It never runs `helm install` for the apps: since Day 3 Argo CD owns them, and a manual
 release would fight with it. To change what runs, change git and push.
@@ -378,6 +380,35 @@ restart, no data lost). Working rules on this machine: nothing else in Docker wh
 platform runs, Ollama unloads the model after 5 idle minutes (default `keep_alive`), and
 `df -h ~` above 5 GB free. A real deployment would put the gateway, the cluster and the
 model on separate machines; the gateway itself needs ~0.7 GB, not a GPU.
+
+## Week 6: end to end, RAG through the gateway
+
+rag-service no longer calls Ollama directly: `LLM_API: openai` points it at the gateway
+(`http://litellm.gateway.svc.cluster.local:4000`) with model names from the gateway's
+`model_list` (`llama3.2-3b`, `nomic-embed-text`) and its own virtual key, Secret
+`llm/rag-service-llm-key`. `gateway/service-keys.sh` creates that key in team
+`platform-services` (600 RPM: uploads embed in batches; team budget 20 USD / 30 days as a
+safety net against a runaway loop). So the platform's own service is a client like any
+team: limited, budgeted, and visible in the spend log. Swapping Ollama for vLLM is now one
+route in `argocd/apps/litellm.yaml`, not a change in every service.
+
+`scripts/e2e.sh` checks the whole path as a user sees it (raw output:
+[`results/e2e-2026-12-05.txt`](results/e2e-2026-12-05.txt)):
+
+| Step | Check | Result |
+|---|---|---|
+| gateway | no key / temporary team key chats | 401 / "ready" |
+| RAG | upload a test document → ask | 201 → "The pet deposit at Harbourview Lettings is 350 pounds. [1]", cited |
+| through the gateway | spend on the rag-service key grew | $1.28e-06 → $2.92e-06 |
+| metrics | `rag_stage_duration_seconds_count` and `up{namespace="gateway"} == 1` in Prometheus | present |
+
+8/8 passed on the second run. The first run's `/ask` got a 502: while Ollama loaded both
+models, macOS swapped hard and the whole VM stalled (every readiness probe in the cluster
+timed out at once), so the gateway call timed out. After the passing run the same stall
+happened again and liveness probes restarted several pods; free disk fell below 1 GB
+(swap files) until the models were unloaded. The software path works; this laptop cannot
+run the platform and the model side by side with anything else open. That is the
+strongest argument in this repo for putting the model server on its own machine.
 
 ## Secrets
 

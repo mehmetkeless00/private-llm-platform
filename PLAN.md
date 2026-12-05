@@ -236,7 +236,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 5 — Gateway, auth & rate limiting  🏁 Milestone 5
 - [x] LiteLLM proxy (+ small Postgres) as the single OpenAI-compatible entry point (deployed by Argo CD; needed a 5 GB VM, see 05 README "What deploying it took")
 - [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up) (in the values: llama3.2-3b + nomic-embed-text; vLLM route commented)
-- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (keys/RPM/budgets verified live by `gateway/smoke.sh`: 401/429/403/422; `/metrics` open to Prometheus; Grafana panel not yet)
+- [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (keys/RPM/budgets verified live by `gateway/smoke.sh`: 401/429/403/422; `/metrics` open to Prometheus; Prometheus scrapes the gateway (`up{namespace="gateway"}` in e2e); Grafana panel not yet)
 - ✅ No key → 401; over limit → 429; valid key → answer
 - [x] Milestone interview (3 questions) (single owner in GitOps, TTFT vs throughput under queueing, why limits live in the gateway)
 
@@ -248,8 +248,8 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ## Week 6 — Integration & portfolio
 
 ### Day 1 — End-to-end integration
-- [ ] RAG service calls the model through LiteLLM (one gateway for everything)
-- [ ] `e2e.sh`: create key → upload document → ask question → check Grafana metrics (`05-platform/scripts/e2e.sh` written; runs once the gateway is up)
+- [x] RAG service calls the model through LiteLLM (one gateway for everything) (own virtual key, `gateway/service-keys.sh`)
+- [x] `e2e.sh`: create key → upload document → ask question → check Grafana metrics (8/8 on the live cluster, `05-platform/results/e2e-2026-12-05.txt`; not yet on a *fresh* cluster)
 - [x] Secrets handling note (k8s Secrets now; Sealed Secrets / External Secrets as next step) (`05-platform/README.md` → Secrets)
 - ✅ `e2e.sh` passes on a fresh `k3d` cluster
 
