@@ -6,8 +6,8 @@ import re
 import httpx
 
 from app.grounding import ungrounded_numbers
+from app.llm_backend import LLM_API, OLLAMA_URL, make_client  # noqa: F401 (scripts import OLLAMA_URL)
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "llama3.2:3b")
 NUM_CTX = 4096  # room for ~5 chunks of ~260 tokens + instructions + answer
 MAX_ANSWER_TOKENS = 400
@@ -44,15 +44,28 @@ def cited_numbers(answer: str, n_sources: int) -> list[int]:
     return seen
 
 
-def generate(messages: list[dict], client: httpx.Client | None = None) -> str:
-    client = client or httpx.Client(base_url=OLLAMA_URL, timeout=httpx.Timeout(180, connect=2))
+def generate(messages: list[dict], client: httpx.Client | None = None, api: str = LLM_API) -> str:
+    client = client or make_client(180)
+    if api == "openai":
+        # temperature 0: same question + same sources -> same answer (easier to evaluate).
+        # The context size (num_ctx) is not an OpenAI parameter: the gateway sets it per model.
+        resp = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": CHAT_MODEL,
+                "messages": messages,
+                "temperature": 0,
+                "max_tokens": MAX_ANSWER_TOKENS,
+            },
+        )
+        resp.raise_for_status()
+        return (resp.json()["choices"][0]["message"]["content"] or "").strip()
     resp = client.post(
         "/api/chat",
         json={
             "model": CHAT_MODEL,
             "messages": messages,
             "stream": False,
-            # temperature 0: same question + same sources -> same answer (easier to evaluate)
             "options": {"temperature": 0, "num_ctx": NUM_CTX, "num_predict": MAX_ANSWER_TOKENS},
         },
     )
@@ -60,14 +73,16 @@ def generate(messages: list[dict], client: httpx.Client | None = None) -> str:
     return resp.json()["message"]["content"].strip()
 
 
-def answer(question: str, hits: list[dict], client: httpx.Client | None = None) -> dict:
+def answer(
+    question: str, hits: list[dict], client: httpx.Client | None = None, api: str = LLM_API
+) -> dict:
     if not hits:
         return {
             "answer": "I don't know based on the documents.",
             "sources": [],
             "unverified_numbers": [],
         }
-    text = generate(build_messages(question, hits), client)
+    text = generate(build_messages(question, hits), client, api)
     used = cited_numbers(text, len(hits))
     sources = [
         {

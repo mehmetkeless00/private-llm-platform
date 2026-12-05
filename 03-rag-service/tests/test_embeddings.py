@@ -41,3 +41,21 @@ def test_dim_probes_once():
     e = make()
     assert e.dim == 3 and e.dim == 3
     assert route.call_count == 1
+
+
+@respx.mock
+def test_openai_embeddings_sorted_by_index_and_key_sent():
+    route = respx.post("http://gw/v1/embeddings").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"index": 1, "embedding": [0.0, 1.0]},
+                    {"index": 0, "embedding": [1.0, 0.0]},
+                ]
+            },
+        )
+    )
+    emb = Embedder(model="m", base_url="http://gw", api="openai", api_key="sk-test")
+    assert emb.embed(["a", "b"]) == [[1.0, 0.0], [0.0, 1.0]]
+    assert route.calls.last.request.headers["authorization"] == "Bearer sk-test"

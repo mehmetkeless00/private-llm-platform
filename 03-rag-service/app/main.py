@@ -22,6 +22,7 @@ from app import answer as answer_mod
 from app.documents import UnsupportedDocument
 from app.embeddings import Embedder
 from app.ingest import ingest
+from app.llm_backend import make_client
 from app.metrics import HTTP_LATENCY, HTTP_REQUESTS, RAG_RETRIEVED_CHUNKS, RAG_STAGE_SECONDS
 from app.retrieval import RetrievalConfig, Retriever
 from app.store import ChunkStore
@@ -72,11 +73,7 @@ def create_app(
         app.state.retriever = Retriever(
             app.state.embedder, app.state.store, config, app.state.reranker
         )
-        app.state.chat = chat_client or httpx.Client(
-            base_url=answer_mod.OLLAMA_URL,
-            timeout=httpx.Timeout(180, connect=2),
-            transport=httpx.HTTPTransport(retries=2),
-        )
+        app.state.chat = chat_client or make_client(180)
         yield
         app.state.chat.close()
 

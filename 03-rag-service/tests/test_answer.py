@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import respx
 
@@ -63,3 +65,18 @@ def test_grounded_numbers_are_not_flagged():
     hits = [{"doc_id": "g", "page": 1, "score": 0.8, "text": "Return it within 7 days."}]
     out = answer("When?", hits, client=httpx.Client(base_url="http://ollama"))
     assert out["unverified_numbers"] == []
+
+
+@respx.mock
+def test_openai_api_goes_through_chat_completions():
+    # LLM_API=openai: the gateway (LiteLLM) path, OpenAI request and response format
+    route = respx.post("http://gw/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200, json={"choices": [{"message": {"role": "assistant", "content": " Yes [2]. "}}]}
+        )
+    )
+    out = answer("Pets?", HITS, client=httpx.Client(base_url="http://gw"), api="openai")
+    assert out["answer"] == "Yes [2]."
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["temperature"] == 0 and sent["max_tokens"] == 400
+    assert "options" not in sent  # Ollama-only field
