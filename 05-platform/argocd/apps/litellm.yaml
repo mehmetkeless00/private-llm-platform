@@ -71,9 +71,6 @@ spec:
           LITELLM_TELEMETRY: "False"
           # cost map bundled in the image instead of downloading it from GitHub at start
           LITELLM_LOCAL_MODEL_COST_MAP: "True"
-          # The migration Job owns the schema. Without this the proxy migrates again on
-          # every start: a memory spike that got it OOM-killed in the 4 GB VM.
-          DISABLE_SCHEMA_UPDATE: "true"
 
         proxy_config:
           model_list:
