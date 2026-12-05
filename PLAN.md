@@ -226,10 +226,10 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Change a value in git → ArgoCD syncs it to the cluster
 
 ### Day 4 — Monitoring
-- [ ] Prometheus + Grafana (trimmed `kube-prometheus-stack`: no Alertmanager HA, low retention)
-- [ ] ServiceMonitors for the services; Grafana dashboard: RPS, p95 latency, TTFT, tokens/s, errors
-- [ ] One alert rule (e.g. p95 latency or error rate)
-- [ ] *Only if RAM allows:* lightweight logging — Grafana Loki (single-binary, low retention)
+- [x] Prometheus + Grafana (trimmed `kube-prometheus-stack`: no Alertmanager HA, low retention) (via Argo CD, 1.0 GiB for the whole monitoring namespace)
+- [x] ServiceMonitors for the services; Grafana dashboard: RPS, p95 latency, TTFT, tokens/s, errors (12 panels; new rag-service /metrics with retrieval vs generation time)
+- [x] One alert rule (e.g. p95 latency or error rate) (TTFT p95 > 5 s fired under 4-user load; + error ratio, service unavailable)
+- [ ] *Only if RAM allows:* lightweight logging (skipped: RAM would fit, the Mac disk does not — 99% full incident) — Grafana Loki (single-binary, low retention)
       + Grafana Alloy shipping the services' structured JSON logs; query them in Grafana
 - ✅ Dashboard screenshot under load (reuse Week 1 load-test script)
 

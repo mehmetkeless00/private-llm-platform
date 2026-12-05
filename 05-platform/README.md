@@ -13,7 +13,8 @@ macOS host (8 GB)
 ├── Ollama  :11434   llama3.2:3b + nomic-embed-text on the Metal GPU
 └── Colima VM (vz, 4 CPU / 4 GB)
     └── k3d cluster "llm" (1 k3s server node, Traefik disabled)
-        ├── namespace argocd  Argo CD (minimal) — syncs everything below from git
+        ├── namespace argocd      Argo CD (minimal) — syncs everything below from git
+        ├── namespace monitoring  Prometheus, Grafana, Alertmanager (kube-prometheus-stack)
         └── namespace llm
             ├── ollama-api   Deployment ×2 → Service :8000 (01-ollama-api image)
             ├── rag-service  Deployment  → Service :8001   (03-rag-service image)
@@ -193,3 +194,81 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
   Pod labels now hold only the stable selector labels.
 - The first Argo CD install timed out: a pre-install Job waited on a slow `quay.io` pull
   (8 min). Re-running the install after the image was cached worked.
+
+## Day 4: Monitoring
+
+`argocd/apps/monitoring.yaml` installs kube-prometheus-stack 94.5.0 through Argo CD
+(sync wave -1, so its CRDs exist before the app chart needs them). Trimmed for k3s and 8 GB:
+no etcd / scheduler / controller-manager / kube-proxy scraping (k3s does not expose them),
+one Alertmanager, Prometheus retention 2 days / 1 GB. Grafana's admin password is a random
+Secret from `scripts/bootstrap-secrets.sh`.
+
+The app chart adds (`templates/monitoring.yaml`):
+- **ServiceMonitors** for ollama-api (2 pods) and rag-service: all targets `up`.
+- **rag-service `/metrics`** (new): HTTP metrics + `rag_stage_duration_seconds{stage}`,
+  which splits `/ask` into retrieval (embed + search) and generation (LLM).
+- **Grafana dashboard** "LLM platform" (12 panels) as a ConfigMap, loaded by the Grafana
+  sidecar: RPS, 5xx ratio, latency p50/p95 per route, TTFT p50/p95, decode tokens/s and
+  total generated tokens/s, in-flight generations, upstream errors, RAG stage latency, pod
+  memory/CPU. Generated from Python (`files/dashboards/llm-platform.json`).
+- **Alerts** (PrometheusRule): `TimeToFirstTokenHigh` (TTFT p95 > 5 s for 3 min),
+  `HighErrorRatio` (> 5% 5xx), `LLMServiceUnavailable` (no ready pod for 2 min, i.e. the
+  backend is gone, because readiness checks Ollama / Qdrant).
+
+```bash
+kubectl -n monitoring port-forward svc/kps-grafana 13000:80      # http://localhost:13000
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+### Under load
+
+Week 1's load test against the cluster (`kubectl port-forward` → ollama-api → Ollama):
+
+| Concurrency | TTFT p50 / p95 | Latency p50 | Decode tok/s per request | Total tok/s |
+|---|---|---|---|---|
+| 1 | 0.16 / 0.23 s | 2.7 s | 24.0 | 22.7 |
+| 2 | 2.6 / 2.8 s | 5.2 s | 24.9 | 24.6 |
+| 4 | 7.8 / 8.9 s | 10.4 s | 23.8 | 23.2 |
+| 4, sustained 6 min (140 requests) | 7.8 / 8.7 s | 10.3 s | 25.3 | 24.4 |
+
+![metrics under load](results/load-c4.png)
+
+- Ollama runs one generation at a time here: total throughput stays at ~24 tokens/s and
+  extra users only wait longer (TTFT grows linearly with the queue). That is exactly what
+  the TTFT alert is for; the fix is a batching server (vLLM, Week 2: 323 tok/s at 8 users on
+  a T4) or a rate limit at the gateway (Day 5).
+- The path through Kubernetes adds nothing visible next to model time (TTFT 0.16 s at c=1).
+- **Alert check:** sustained load → `TimeToFirstTokenHigh` pending at 17:49, **firing at
+  17:51** (after `for: 3m`), visible in Alertmanager with "p95 = 9.75s. Requests are
+  queueing...".
+- The TTFT lines in the plot look flat at high load because histogram_quantile can only
+  interpolate inside a bucket (buckets 5 s and 10 s); fine for alerting, coarse for detail.
+
+### Memory with everything running
+
+| Namespace | Pods | Memory |
+|---|---|---|
+| monitoring | Grafana (3 containers) 511, Prometheus 386, operator, KSM, node-exporter, Alertmanager | 1,042 MiB |
+| argocd | controller 236, repo-server, server, redis | 346 MiB |
+| llm | rag-service 93, qdrant 83, ollama-api 2 × ~50 | 277 MiB |
+| kube-system | coredns, metrics-server, local-path | 108 MiB |
+| **Total pods** | | **1,773 MiB** |
+
+k3s node 2.9 GB; Colima VM 2.8 / 3.9 GB used; macOS 22% free with Ollama loaded.
+Loki (optional) was skipped: memory would fit, **disk does not** (see below).
+
+### Incident: the Mac disk ran full
+
+During the first sustained load test the Kubernetes API died (`Unable to connect: EOF`),
+138 of 140 requests failed, and `colima ssh` returned `Input/output error`. Cause: the Mac
+had **2.1 GB free (99%)**; Colima's sparse VM disk had grown to 7.5 GB with the Argo CD and
+monitoring images (Grafana alone is 458 MB) and could not grow further.
+
+Recovery: `colima stop --force`; deleted re-creatable caches (pip, Homebrew) and dry-run
+files; restarted; removed old image tags in Docker and in the k3d node
+(`crictl rmi --prune`); `fstrim` returned the freed blocks to macOS (VM disk 7.5 → 6.3 GB,
+Mac free 2.1 → 4.4 GB). All pods restarted by themselves, Qdrant data intact (PVC), the
+second load test ran clean.
+
+Lessons: watch the host disk, not only RAM (`df -h ~`); a sparse VM disk does not shrink on
+its own, deleted images need `fstrim`; tag images by commit and prune old tags.

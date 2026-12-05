@@ -675,3 +675,17 @@ Numbers (5 listings → only "it runs", not a comparison):
   applied; server-side defaults (protocol, conditions) → permanent OutOfSync until written
   explicitly; chart version in pod labels → restarts on every chart bump.
 - Cluster still uses imported local images; GHCR pull needs a read:packages token (owner).
+
+## 2026-12-05 — Week 5, Day 4: monitoring
+- kube-prometheus-stack via Argo CD (wave -1, ServerSideApply for the big CRDs), trimmed for
+  k3s. Chart: ServiceMonitors, PrometheusRule, Grafana dashboard ConfigMap (sidecar).
+- rag-service got /metrics, incl. retrieval vs generation time per /ask.
+- Alert redesign: TTFT p95 instead of /chat latency — queueing shows up in TTFT first, and
+  the real traffic uses the streaming OpenAI endpoint. Fired after 3 min under 4 users.
+- Load through k3d: 24 tok/s total no matter how many users (Ollama serial); TTFT grows with
+  the queue (0.16 s → 7.8 s at 4 users). k8s overhead invisible next to model time.
+- Decode 24 tok/s vs 12 in Week 1 for the same model: most likely the newer Ollama (0.40).
+- **Incident:** Mac disk 99% full → Colima VM I/O errors → cluster down mid-test. Freed caches,
+  pruned images, `fstrim` gave 1.2 GB back from the sparse VM disk. Everything recovered,
+  PVC data intact. Disk, not RAM, is now the tightest limit on this laptop.
+- Helm `mul` is integer math (0.05 × 100 = 0 in the alert text) → `mulf`.
