@@ -76,8 +76,9 @@ monitoring:
   dashboard: true             # Grafana dashboard as a ConfigMap (picked up by the sidecar)
   alerts:
     enabled: true
-    chatP95Seconds: 15        # /chat p95 above this for 5 min -> warning
-    errorRatio: 0.05          # >5% 5xx for 5 min -> warning
+    ttftP95Seconds: 5         # time-to-first-token p95 above this -> warning
+    errorRatio: 0.05          # >5% 5xx -> warning
+    for: 3m                   # condition must hold this long before the alert fires
 
 # Official Qdrant chart (subchart). fullnameOverride keeps the Service name "qdrant".
 qdrant:

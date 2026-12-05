@@ -2,7 +2,7 @@ apiVersion: v2
 name: llm-platform
 description: Private LLM platform apps (Ollama API gateway, RAG service) + Qdrant
 type: application
-version: 0.2.0          # chart version: bump on any template/values change
+version: 0.2.1          # chart version: bump on any template/values change
 appVersion: "0.1.0"     # version of the app images
 dependencies:
   - name: qdrant

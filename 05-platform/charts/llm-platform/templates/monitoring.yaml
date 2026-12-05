@@ -30,23 +30,24 @@ spec:
   groups:
     - name: llm-platform
       rules:
-        # Latency of the simple chat endpoint (non-streaming: the whole answer).
-        - alert: ChatLatencyHigh
+        # What users feel first when the model is overloaded: requests queue (Ollama runs
+        # one generation at a time here), so the time to the first token grows.
+        - alert: TimeToFirstTokenHigh
           expr: |
             histogram_quantile(0.95, sum by (le) (rate(
-              http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",service="ollama-api",route="/chat"}[5m]
-            ))) > {{ .Values.monitoring.alerts.chatP95Seconds }}
-          for: 5m
+              llm_time_to_first_token_seconds_bucket{namespace="{{ .Release.Namespace }}"}[2m]
+            ))) > {{ .Values.monitoring.alerts.ttftP95Seconds }}
+          for: {{ .Values.monitoring.alerts.for }}
           labels: {severity: warning}
           annotations:
-            summary: "ollama-api /chat p95 latency above {{ .Values.monitoring.alerts.chatP95Seconds }} s"
-            description: "p95 = {{ "{{" }} $value | humanizeDuration {{ "}}" }}. Model overloaded or Ollama slow; check in-flight requests and tokens/s."
+            summary: "LLM time to first token p95 above {{ .Values.monitoring.alerts.ttftP95Seconds }} s"
+            description: "p95 = {{ "{{" }} $value | humanizeDuration {{ "}}" }}. Requests are queueing: check in-flight generations; scale the model server or add rate limits."
         - alert: HighErrorRatio
           expr: |
             sum by (service) (rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
               / sum by (service) (rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[5m]))
               > {{ .Values.monitoring.alerts.errorRatio }}
-          for: 5m
+          for: {{ .Values.monitoring.alerts.for }}
           labels: {severity: warning}
           annotations:
             summary: "{{ "{{" }} $labels.service {{ "}}" }}: more than {{ mulf .Values.monitoring.alerts.errorRatio 100 }}% of requests fail with 5xx"
