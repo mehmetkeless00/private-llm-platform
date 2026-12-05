@@ -238,7 +238,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up) (in the values: llama3.2-3b + nomic-embed-text; vLLM route commented)
 - [ ] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (`gateway/smoke.sh` written; ServiceMonitor on)
 - ✅ No key → 401; over limit → 429; valid key → answer
-- [ ] Milestone interview (3 questions)
+- [x] Milestone interview (3 questions) (single owner in GitOps, TTFT vs throughput under queueing, why limits live in the gateway)
 
 ### Day 6 — Buffer
 - [x] Catch up; weekly recap in `NOTES.md` (+ `scripts/up.sh` rewritten as an idempotent bootstrap: cluster → images → secrets → Argo CD → root app)
