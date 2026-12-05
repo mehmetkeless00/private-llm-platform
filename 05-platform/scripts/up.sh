@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 export PATH=/opt/homebrew/bin:$PATH
 CLUSTER="${CLUSTER:-llm}"
 NS="${NS:-llm}"
-TAG="${TAG:-dev}"
+TAG="${TAG:-$(git rev-parse --short HEAD)}"   # same tag as the CI image of this commit
 
 if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
   docker build -q -t "ollama-api:$TAG" 01-ollama-api
