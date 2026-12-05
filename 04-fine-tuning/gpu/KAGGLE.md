@@ -51,9 +51,12 @@ SMOKE=1 bash gpu/run_gpu_day.sh 2>&1 | tee /kaggle/working/run.log
    cheaply. If it fails, copy the last 50 lines of `run.log`.
 2. **Full run, commit**: remove `SMOKE=1 ` from cell 2 → Save Version → **Save & Run All
    (Commit)**. Expected: setup ~10 min, training ~1-1.5 h (3,000 examples × 2 epochs),
-   vLLM start ~3 min, 4 × 200 evals ~15 min. The browser can be closed.
+   vLLM start ~3 min, 4 × 200 evals ~15 min, merge ~5 min. The browser can be closed.
 3. When the version is done: open it → Output → download
    `ft/gpu-day-llama3b-r16.tgz` (and `run.log`). On the laptop:
    `tar xzf gpu-day-llama3b-r16.tgz` inside `04-fine-tuning/`.
+   Optional (Ollama bonus, ~6.4 GB): also download the files of `ft/merged/llama3b-r16/`
+   into `04-fine-tuning/merged/llama3b-r16/`, then see "Fine-tuned model in local Ollama"
+   in the README.
 4. Stop the interactive session if it is still running (Session → Stop) so GPU quota is not
    spent idle. Kaggle gives ~30 GPU hours per week, which is enough for this.

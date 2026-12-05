@@ -192,7 +192,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 4 — 🟣 GPU DAY: train, evaluate, serve
 - [ ] QLoRA training run (watch train/val loss), push adapter to HF Hub
 - [ ] Serve base + adapter with vLLM (`--enable-lora --lora-modules`), run eval for base vs fine-tuned
-- [ ] Bonus if time: merge + export GGUF to run the fine-tuned model in local Ollama
+- [ ] Bonus if time: merge + export GGUF to run the fine-tuned model in local Ollama (prepared: `merge` step + `scripts/ollama_import.sh`, tested with the dry-run adapter; Ollama 0.40 has no LoRA support, needs RoPE key fix)
 - [ ] Copy results off, **terminate the pod**, log cost
 - ✅ Metrics: base vs base+RAG vs fine-tuned on the same test set
 

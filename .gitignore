@@ -33,6 +33,7 @@ kubeconfig*
 models/
 checkpoints/
 adapters/
+merged/
 results-dryrun/
 gpu-day-*.tgz
 kaggle-upload/

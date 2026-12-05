@@ -37,6 +37,8 @@ state. Scored per field on a held-out test set of 200 listings: base model vs ba
 | `scripts/train.py` | LoRA / QLoRA SFT (TRL + PEFT), loss mask check, adapter + loss log |
 | `scripts/rescore.py` | Re-score saved answers after a label fix, without calling the model |
 | `gpu/run_gpu_day.sh` | GPU day: setup → train → vLLM `--enable-lora` → 3 evals → `.tgz`; `DRY_RUN=1` on the laptop |
+| `scripts/merge_adapter.py` | Merge the LoRA adapter into the base (plain safetensors) + restore the RoPE keys Ollama reads |
+| `scripts/ollama_import.sh` | Import a merged model into Ollama with the chat template of `llama3.2:3b` |
 | `gpu/KAGGLE.md`, `gpu/make_kaggle_bundle.sh` | Kaggle T4 runbook; zip of the tracked files for a private Kaggle dataset |
 | `scripts/plot.py` | `loss <run>`: train/val loss curve; `compare <labels>`: F1 per field + hallucination → `results/plots/` |
 | `scripts/analyze_errors.py` | Outcome table per field, most common hallucinated values, failure examples; compares runs |
@@ -189,6 +191,34 @@ SMOKE=1 bash gpu/run_gpu_day.sh                   # ~15 min: 10 QLoRA steps, 5-l
 bash gpu/run_gpu_day.sh                           # setup, train, serve, eval, pack
 # then download gpu-day-llama3b-r16.tgz and STOP the GPU
 ```
+
+### Fine-tuned model in local Ollama (Day 4 bonus)
+
+Ollama 0.40 refuses LoRA adapters (`Error: LoRA adapters are no longer supported`), so the
+GPU script merges the adapter into the base (`merge` step, `merged/<run>/`, ~6.4 GB fp16 for
+3B, too big for the 8 GB laptop's RAM). On the laptop (needs ~9 GB free disk while importing):
+
+```bash
+bash scripts/ollama_import.sh merged/llama3b-r16 listings-ft                 # fp16
+QUANT=int4 bash scripts/ollama_import.sh merged/llama3b-r16 listings-ft-int4 # ~2 GB
+.venv/bin/python scripts/eval_extraction.py --model listings-ft-int4 --label finetuned-ollama
+```
+
+Tested with the dry-run SmolLM2 adapter; two traps found:
+
+- **RoPE keys.** transformers 5 saves RoPE settings as `rope_parameters`; Ollama's importer
+  still reads `rope_theta` / `rope_scaling` and silently uses theta 10,000 without them. The
+  merged model then wrote prose instead of JSON while the same weights in PyTorch wrote JSON.
+  Llama 3.2 would lose theta 500,000 *and* its `llama3` scaling. `merge_adapter.py` writes
+  both forms; after the fix, Ollama and PyTorch gave identical greedy answers on 5/5 listings.
+- **Chat template.** Ollama only guesses a template from `tokenizer_config.json` (transformers
+  5 writes it to `chat_template.jinja`) and falls back to raw completion. `ollama_import.sh`
+  writes the template explicitly, copied from `llama3.2:3b`, so the prompt format is exactly
+  the baseline's.
+
+Checked as well: no train/serve tokenizer skew. transformers 5 drops SmolLM2's `Digits`
+pre-tokenizer when *saving*, but the token ids it produced in training match the original
+`tokenizer.json` for both SmolLM2 and Llama 3.2 (vLLM uses the original file).
 
 The three variants are evaluated on the same vLLM server (fp16 base, same test set), so the
 comparison does not mix Ollama's 4-bit model with vLLM's 16-bit one.

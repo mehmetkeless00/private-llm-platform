@@ -588,3 +588,23 @@ otherwise trigger DataParallel on a 4-bit model) and loads with `device_map={"":
 
 **Problem:** the 5-shot run stopped at 155/200 when the session ended; the resume
 (`.partial.jsonl`) finished the remaining 45 without redoing the rest.
+
+**Day 4 bonus prep: fine-tuned model in Ollama** (tested with the dry-run SmolLM2 adapter):
+- Ollama 0.40 dropped LoRA adapters (`ADAPTER` → "no longer supported") → merge first
+  (`scripts/merge_adapter.py`, W' = W + (alpha/r)·B·A; merged vs PEFT logits: max diff 0.08
+  in fp16, same top token), then `ollama create` from safetensors (`scripts/ollama_import.sh`).
+- Bug 1: Ollama showed `{{ .Prompt }}` as template (raw completion). transformers 5 writes
+  the chat template to `chat_template.jinja`, Ollama looks in `tokenizer_config.json`.
+  Fix: explicit TEMPLATE, copied from `llama3.2:3b` for the real model.
+- Bug 2 (the interesting one): with the template fixed, Ollama still wrote prose while
+  PyTorch wrote JSON from the same weights. Debugged by elimination: base model in Ollama
+  = PyTorch (so Ollama is fine), merged = PEFT (so the merge is fine) → diff of the two
+  `config.json`: transformers 5 writes `rope_parameters`, Ollama reads `rope_theta` and
+  silently used 10,000 instead of 100,000. Fix: write the legacy keys too → 5/5 identical.
+  For Llama 3.2 the same bug would drop theta 500,000 and the `llama3` RoPE scaling.
+- Checked: no train/serve tokenizer skew (transformers 5 tokenization = raw tokenizer.json).
+- Constraint: laptop disk is 95% full (12 GB free); importing the 3B model needs ~9 GB
+  temporarily (merged fp16 download + Ollama copy).
+
+**Learned:** a silent config mismatch does not crash, it just makes the model worse. Compare
+outputs of two runtimes on the same prompt with greedy decoding before trusting an export.

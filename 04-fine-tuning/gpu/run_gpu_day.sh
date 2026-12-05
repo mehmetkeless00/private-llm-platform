@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 RUN="${RUN:-llama3b-r16}"
 BASE_MODEL="${BASE_MODEL:-unsloth/Llama-3.2-3B-Instruct}"
 PORT="${PORT:-8000}"
-STEPS="${STEPS:-setup train serve eval pack}"
+STEPS="${STEPS:-setup train serve eval merge pack}"
 VLLM_VERSION="${VLLM_VERSION:-0.34.0}"   # ran on a Kaggle T4 in Week 2
 TRAIN_ARGS="${TRAIN_ARGS:---qlora}"
 # the two venvs are ~10 GB together: on Kaggle keep them out of /kaggle/working (20 GB output)
@@ -117,6 +117,15 @@ if has eval; then
   [[ "${DRY_RUN:-0}" == "1" ]] || LABELS+=("finetuned-$RUN")
   "$PY" scripts/analyze_errors.py "${LABELS[@]}"
   "$PY" scripts/plot.py compare "${LABELS[@]}"
+fi
+
+if has merge; then
+  # Day 4 bonus: Ollama 0.40 cannot load a LoRA adapter, so merge it into the base (CPU,
+  # fp16, ~6.4 GB for 3B; needs the RAM of the GPU machine, not the 8 GB laptop).
+  # Kept out of the .tgz: download merged/$RUN separately, then scripts/ollama_import.sh.
+  log "merge adapter into the base model -> merged/$RUN"
+  "$PY" scripts/merge_adapter.py "adapters/$RUN" "merged/$RUN"
+  ls -lh "merged/$RUN"
 fi
 
 if has pack; then
