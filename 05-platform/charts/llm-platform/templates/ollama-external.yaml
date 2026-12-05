@@ -23,9 +23,14 @@ metadata:
     kubernetes.io/service-name: ollama
     app.kubernetes.io/part-of: llm-platform
 addressType: IPv4
+# protocol and conditions spelled out: the API server would default them, and Argo CD
+# would then report the object as OutOfSync forever
 ports:
   - name: http
     port: {{ .Values.ollama.external.port }}
+    protocol: TCP
 endpoints:
   - addresses: [{{ .Values.ollama.external.address | quote }}]
+    conditions:
+      ready: true
 {{- end }}

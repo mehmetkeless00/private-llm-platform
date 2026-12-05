@@ -18,6 +18,27 @@ configs:
     # resource tracking by annotation: Argo CD does not overwrite the
     # app.kubernetes.io/instance label that the charts use in their selectors
     application.resourceTrackingMethod: annotation
+    # Chart default minus EndpointSlice: the chart's hand-written EndpointSlice for the
+    # host Ollama must be synced (auto-generated slices are owned by their Service and are
+    # not treated as managed). Everything else is the chart default, unchanged.
+    resource.exclusions: |
+      - apiGroups: ['']
+        kinds: [Endpoints]
+      - apiGroups: [coordination.k8s.io]
+        kinds: [Lease]
+      - apiGroups: [authentication.k8s.io, authorization.k8s.io]
+        kinds: [SelfSubjectReview, TokenReview, LocalSubjectAccessReview,
+                SelfSubjectAccessReview, SelfSubjectRulesReview, SubjectAccessReview]
+      - apiGroups: [certificates.k8s.io]
+        kinds: [CertificateSigningRequest]
+      - apiGroups: [cert-manager.io]
+        kinds: [CertificateRequest]
+      - apiGroups: [cilium.io]
+        kinds: [CiliumIdentity, CiliumEndpoint, CiliumEndpointSlice]
+      - apiGroups: [kyverno.io, reports.kyverno.io, wgpolicyk8s.io]
+        kinds: [PolicyReport, ClusterPolicyReport, EphemeralReport, ClusterEphemeralReport,
+                AdmissionReport, ClusterAdmissionReport, BackgroundScanReport,
+                ClusterBackgroundScanReport, UpdateRequest]
 controller:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
