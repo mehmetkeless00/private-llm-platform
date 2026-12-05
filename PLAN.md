@@ -249,17 +249,17 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 
 ### Day 1 — End-to-end integration
 - [ ] RAG service calls the model through LiteLLM (one gateway for everything)
-- [ ] `e2e.sh`: create key → upload document → ask question → check Grafana metrics
-- [ ] Secrets handling note (k8s Secrets now; Sealed Secrets / External Secrets as next step)
+- [ ] `e2e.sh`: create key → upload document → ask question → check Grafana metrics (`05-platform/scripts/e2e.sh` written; runs once the gateway is up)
+- [x] Secrets handling note (k8s Secrets now; Sealed Secrets / External Secrets as next step) (`05-platform/README.md` → Secrets)
 - ✅ `e2e.sh` passes on a fresh `k3d` cluster
 
 ### Day 2 — Architecture & README
-- [ ] Architecture diagram (Mermaid or Excalidraw) — data never leaves the company boundary
-- [ ] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost
+- [x] Architecture diagram (Mermaid or Excalidraw) — data never leaves the company boundary (Mermaid in the root README)
+- [ ] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost (draft written; fine-tuning result pending)
 - ✅ README reviewed and pushed
 
 ### Day 3 — Demo video (🟣 optional 1-2 h GPU for the live vLLM + LoRA part)
-- [ ] Write a 3-5 min demo script
+- [x] Write a 3-5 min demo script (`DEMO.md`; fine-tuning step filled in after the results)
 - [ ] Record: upload doc → cited answer → fine-tuned extraction → Grafana → rate limit 429
 - ✅ Demo video uploaded (YouTube unlisted / LinkedIn) and linked in README
 

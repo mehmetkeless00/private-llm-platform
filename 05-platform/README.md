@@ -357,3 +357,31 @@ To check on the first deploy: that Argo CD skips the chart's Helm test Pods (hoo
 the names of the LiteLLM Prometheus metrics (for a dashboard row), and the proxy's real
 memory use (adjust the limit).
 
+
+## Secrets
+
+| Secret | Namespace | Created by | Used by |
+|---|---|---|---|
+| `ollama-api-keys` | llm | `scripts/bootstrap-secrets.sh` (random) | ollama-api (`API_KEYS`) |
+| `grafana-admin` | monitoring | `scripts/bootstrap-secrets.sh` (random) | Grafana admin login |
+| `litellm-masterkey` | gateway | `scripts/bootstrap-secrets.sh` (random `sk-...`) | LiteLLM admin API |
+| `litellm-postgres` | gateway | `scripts/bootstrap-secrets.sh` (random) | Postgres + LiteLLM |
+| `rag-service-llm-key` | llm | `gateway/service-keys.sh` (a LiteLLM virtual key) | rag-service → gateway |
+| `repo-private-llm-platform` | argocd | `scripts/up.sh` (read-only deploy key) | Argo CD → GitHub |
+
+**Now:** plain Kubernetes Secrets, created once per cluster by scripts, never in git. Git
+only holds references (`existingSecret`, `secretKeyRef`), so each Secret has one owner (the
+script) and Argo CD never sees or prunes a value. Good enough for one laptop cluster; the
+weak points are that values live only in that cluster (a new cluster means new values) and
+nothing audits or rotates them.
+
+**Next step for a real company** (not built here):
+- **External Secrets Operator** + a vault (HashiCorp Vault, AWS/GCP Secret Manager): git
+  holds an `ExternalSecret` saying *which* entry to fetch; the operator writes the
+  Kubernetes Secret and refreshes it. Rotation and audit happen in the vault. The natural
+  fit when the company already has a vault.
+- **Sealed Secrets** or **SOPS**: the value goes into git *encrypted* with a key only the
+  cluster (or KMS) can decrypt. Simple and fully GitOps, but rotation means re-encrypting
+  and committing.
+- Either way: encryption at rest for etcd, RBAC so only the owning namespace's service
+  accounts can read a Secret, and short-lived keys (the gateway's `duration`) for people.

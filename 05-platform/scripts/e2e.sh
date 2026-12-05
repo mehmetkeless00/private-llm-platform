@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# End-to-end check of the whole platform, as a user would see it:
+#   1. a team key from the gateway can chat (and no key cannot)
+#   2. a document uploaded to the RAG service is answered with a citation
+#   3. that RAG answer was generated THROUGH the gateway (spend on the rag-service key)
+#   4. Prometheus has scraped the services (RAG stage timings, gateway up)
+#
+#   bash 05-platform/scripts/e2e.sh        (after scripts/up.sh; opens its own port-forwards)
+#
+# Everything it creates (a temporary key, the test document) is removed at the end.
+set -euo pipefail
+export PATH=/opt/homebrew/bin:$PATH
+GW=http://localhost:24000 RAG=http://localhost:28001 PROM=http://localhost:29090
+DOC=e2e_test_policy
+
+pids=()
+cleanup() {
+  [[ -n "${KEY:-}" ]] && curl -s -X POST "$GW/key/delete" -H "Authorization: Bearer $MASTER" \
+    -H 'Content-Type: application/json' -d "{\"keys\":[\"$KEY\"]}" >/dev/null || true
+  curl -s -X DELETE "$RAG/documents/$DOC" >/dev/null || true
+  kill "${pids[@]}" 2>/dev/null || true
+}
+trap cleanup EXIT
+forward() {  # forward <namespace> <service> <local:remote>
+  kubectl -n "$1" port-forward "svc/$2" "$3" >/dev/null 2>&1 & pids+=($!)
+}
+forward gateway litellm 24000:4000
+forward llm rag-service 28001:8001
+forward monitoring kps-prometheus 29090:9090
+for url in "$GW/health/liveliness" "$RAG/live" "$PROM/-/ready"; do
+  for _ in $(seq 1 30); do curl -sf "$url" >/dev/null && break; sleep 1; done
+done
+
+fails=0
+check() {  # check <name> <condition result: 0 = pass> <detail>
+  if [[ "$2" == 0 ]]; then echo "PASS  $1  $3"; else echo "FAIL  $1  $3"; fails=$((fails + 1)); fi
+}
+jq_() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+
+MASTER=$(kubectl -n gateway get secret litellm-masterkey -o jsonpath='{.data.masterkey}' | base64 -d)
+RAGKEY=$(kubectl -n llm get secret rag-service-llm-key -o jsonpath='{.data.LLM_API_KEY}' | base64 -d)
+rag_spend() {
+  curl -s "$GW/key/info?key=$RAGKEY" -H "Authorization: Bearer $MASTER" | jq_ 'd["info"]["spend"] or 0'
+}
+
+echo "== 1. gateway"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$GW/v1/models")
+check "no key -> 401" "$([[ $code == 401 ]]; echo $?)" "($code)"
+KEY=$(curl -s -X POST "$GW/key/generate" -H "Authorization: Bearer $MASTER" -H 'Content-Type: application/json' \
+  -d '{"key_alias":"e2e-'"$(date +%s)"'","duration":"10m","rpm_limit":10,"models":["llama3.2-3b"]}' | jq_ 'd["key"]')
+reply=$(curl -s "$GW/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  -d '{"model":"llama3.2-3b","max_tokens":10,"messages":[{"role":"user","content":"Reply with the word ready."}]}' \
+  | jq_ 'd["choices"][0]["message"]["content"].strip()')
+check "team key -> chat answer" "$([[ -n $reply ]]; echo $?)" "\"$reply\""
+
+echo "== 2. RAG: upload -> cited answer"
+spend_before=$(rag_spend)
+tmp=$(mktemp -d)
+cat > "$tmp/$DOC.txt" <<'EOF'
+Harbourview Lettings - Pet Policy (fictional test document)
+
+Tenants of Harbourview Lettings may keep at most two cats or one dog per flat.
+A pet deposit of 350 pounds is required and is returned within 21 days after the tenancy ends.
+Reptiles are not allowed in any Harbourview Lettings property.
+EOF
+code=$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$tmp/$DOC.txt" -F "doc_id=$DOC" "$RAG/documents")
+rm -rf "$tmp"
+check "upload -> 201" "$([[ $code == 201 ]]; echo $?)" "($code)"
+out=$(curl -s "$RAG/ask" -H 'Content-Type: application/json' \
+  -d '{"question":"How much is the pet deposit at Harbourview Lettings?","doc_id":"'"$DOC"'"}')
+ans=$(jq_ 'd["answer"]' <<<"$out")
+cited=$(jq_ 'any(s["cited"] for s in d["sources"])' <<<"$out")
+check "answer has the fact" "$(grep -q 350 <<<"$ans"; echo $?)" "\"${ans:0:90}\""
+check "answer cites the document" "$([[ $cited == True ]]; echo $?)" ""
+
+echo "== 3. the RAG answer went through the gateway"
+sleep 5   # spend is written asynchronously
+spend_after=$(rag_spend)
+check "rag-service key spend grew" \
+  "$(python3 -c "import sys; sys.exit(0 if $spend_after > $spend_before else 1)"; echo $?)" \
+  "(\$$spend_before -> \$$spend_after)"
+
+echo "== 4. metrics in Prometheus"
+q() { curl -s "$PROM/api/v1/query" --data-urlencode "query=$1" | jq_ 'len(d["data"]["result"])'; }
+check "RAG stage timings scraped" "$([[ $(q 'rag_stage_duration_seconds_count') -gt 0 ]]; echo $?)" ""
+check "gateway target up" "$([[ $(q 'up{namespace="gateway"} == 1') -gt 0 ]]; echo $?)" ""
+
+echo "== $fails failed"
+exit $((fails > 0))

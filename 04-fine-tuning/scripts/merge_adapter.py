@@ -16,10 +16,6 @@ import argparse
 import json
 from pathlib import Path
 
-import torch
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
 
 def add_legacy_rope_keys(config_path: Path) -> None:
     """transformers 5 writes RoPE settings as `rope_parameters`; Ollama's importer (0.40)
@@ -42,6 +38,10 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--dtype", default="float16", choices=["float16", "bfloat16", "float32"])
     args = ap.parse_args()
+    # heavy imports here, so the tests (and CI) can import add_legacy_rope_keys without torch
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     base_name = json.loads((args.adapter / "adapter_config.json").read_text())[
         "base_model_name_or_path"

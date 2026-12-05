@@ -69,6 +69,9 @@ spec:
               litellm_params:
                 model: ollama_chat/llama3.2:3b
                 api_base: http://ollama.llm.svc.cluster.local:11434
+                # Ollama-only setting, not an OpenAI parameter: RAG prompts (5 chunks + rules)
+                # need more than Ollama's default context, so the gateway sets it per model.
+                num_ctx: 4096
                 # Internal "chargeback" price (USD per token). Ollama costs nothing per
                 # call, so without a price every budget would stay at 0 forever.
                 # 0.20 / 0.60 USD per 1M tokens, in the range of small hosted models.
