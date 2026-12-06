@@ -1,0 +1,49 @@
+# Static checks for what Argo CD deploys and for the shell scripts around it. No cluster:
+# the chart is rendered and every object is validated against its Kubernetes schema
+# (CRDs like ServiceMonitor / Application from the community CRDs catalog).
+name: platform
+
+on:
+  push:
+    branches: [main]
+    paths: ["05-platform/**", "**.sh", ".github/workflows/platform.yml"]
+  pull_request:
+    paths: ["05-platform/**", "**.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: v0.6.7
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # shellcheck is preinstalled on the Ubuntu runners
+      - run: shellcheck --version && git ls-files '*.sh' | xargs shellcheck --severity=warning
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with: {version: v4.3.2}
+      - name: Install kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+      - name: Chart lint + render
+        working-directory: 05-platform/charts/llm-platform
+        run: |
+          helm dependency build
+          helm lint --strict .
+          helm template llm-platform . --namespace llm > /tmp/rendered.yaml
+      - name: Validate rendered chart, Argo CD apps and the gateway database
+        run: |
+          kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /tmp/rendered.yaml 05-platform/argocd/root.yaml 05-platform/argocd/apps 05-platform/gateway/db
