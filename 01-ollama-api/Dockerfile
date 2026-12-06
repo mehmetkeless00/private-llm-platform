@@ -5,7 +5,7 @@
 # final stage copies only that venv + the code onto a fresh slim base, so pip, build caches
 # and anything else used during the build never ship.
 
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore \
     PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10
 # (long timeout + retries: a slow network timed out a 7 MB wheel at the default 15 s)
@@ -16,7 +16,7 @@ COPY requirements.lock .
 RUN /opt/venv/bin/pip install --no-deps -r requirements.lock
 
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
