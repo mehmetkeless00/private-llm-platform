@@ -21,8 +21,11 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
+# Debian security fixes released after the base image was built (trivy found OpenSSL and
+# zstd fixes missing even in the newest python:3.12-slim). Rebuild regularly to pick up more.
 # Fixed numeric UID/GID: Kubernetes runAsNonRoot can verify a number, not a name.
-RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home app
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY app ./app
