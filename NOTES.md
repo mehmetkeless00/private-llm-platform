@@ -822,3 +822,8 @@ Numbers (5 listings → only "it runs", not a comparison):
   containers, constant-time key compare, upload size/type checks, least-privilege CI.
 - Lesson: "the gateway enforces limits" was a promise, not a control, until the network
   made the gateway the only path.
+- Then rule-based scanners (not AI): gitleaks (history clean), trivy image (7 fixable HIGH
+  in Debian packages, missing even from the newest base image → `apt-get upgrade`, now 0
+  fixable, 47 unfixed, 0 critical), trivy config (Qdrant root init container, no seccomp;
+  Postgres writable root fs → fixed). All three run in CI now. Lesson: pip-audit only sees
+  Python; most of an image is the OS.

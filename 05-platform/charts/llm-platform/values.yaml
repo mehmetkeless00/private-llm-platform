@@ -6,7 +6,7 @@ image:
   # tag: <short commit SHA>, plus imagePullSecrets (GHCR packages of a private repo are
   # private; needs a token with read:packages).
   registry: ""
-  tag: d571b2e                # one tag for both app images = the commit they were built from
+  tag: 4e88f50                # one tag for both app images = the commit they were built from
   pullPolicy: IfNotPresent
 imagePullSecrets: []          # e.g. [{name: ghcr-pull}]
 
@@ -105,6 +105,11 @@ qdrant:
   fullnameOverride: qdrant
   image:
     tag: v1.20.3
+  # Hardening (trivy config): the chart's default init container chowns the volume as
+  # root; k3d's local-path volumes are created world-writable, so it is not needed.
+  updateVolumeFsOwnership: false
+  podSecurityContext:           # merged with the chart's fsGroup settings
+    seccompProfile: {type: RuntimeDefault}
   persistence:
     size: 1Gi                 # k3d local-path provisioner: a directory on the node
   resources:

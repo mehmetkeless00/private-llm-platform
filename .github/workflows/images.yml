@@ -83,3 +83,16 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      # OS packages (Debian) too, which pip-audit does not see. Fails only on HIGH/CRITICAL
+      # that already have a fix (--ignore-unfixed): those a rebuild or an upgrade can solve.
+      - name: Scan the pushed image
+        env:
+          TRIVY_VERSION: 0.77.0
+          TRIVY_USERNAME: ${{ github.actor }}               # the image is private on GHCR
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+        run: |
+          curl -sSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+            | tar -xz -C /usr/local/bin trivy
+          trivy image --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 \
+            --platform linux/amd64 "$IMAGE:${GITHUB_SHA::7}"

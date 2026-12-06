@@ -1,0 +1,55 @@
+# Rule-based security checks, a second opinion next to AI review (Week 6 security review):
+#   - gitleaks: secrets anywhere in the git history (every push, so a leak fails at once)
+#   - trivy config: Kubernetes misconfigurations in what Argo CD deploys
+# Weekly as well: new rules and advisories appear without any change in the repo.
+# (Image vulnerabilities are scanned where the images are built: images.yml.)
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  TRIVY_VERSION: 0.77.0
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}   # the whole history, not only the last commit
+      - name: Install gitleaks
+        run: |
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+      # --redact: a finding is reported without printing the secret into the public log
+      - run: gitleaks git . --redact --no-banner
+
+  k8s-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with: {version: v4.3.2}
+      - name: Install trivy
+        run: |
+          curl -sSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+            | tar -xz -C /usr/local/bin trivy
+      - name: Render what Argo CD deploys
+        run: |
+          mkdir -p /tmp/k8s
+          cd 05-platform/charts/llm-platform
+          helm repo add qdrant https://qdrant.github.io/qdrant-helm
+          helm dependency build
+          # --skip-tests: the Qdrant chart's `helm test` Pod is never deployed by Argo CD
+          helm template llm-platform . --namespace llm --skip-tests > /tmp/k8s/chart.yaml
+          cp ../../gateway/db/*.yaml /tmp/k8s/
+      - run: trivy config --severity HIGH,CRITICAL --exit-code 1 /tmp/k8s

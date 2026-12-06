@@ -502,3 +502,17 @@ which kube-router allows.
 **Dependencies:** CI now runs `pip-audit` on both lock files (no known vulnerabilities on
 2026-12-06), Dependabot alerts are on, and `.github/dependabot.yml` opens weekly update PRs
 for Actions, the Docker base images and the Python packages.
+
+**Rule-based scanners, a second opinion next to AI review** (`.github/workflows/security.yml`,
+and an image scan in `images.yml`):
+
+| Tool | Checks | Result (2026-12-06) |
+|---|---|---|
+| gitleaks | secrets in the whole git history | 90 commits, no leaks |
+| trivy image | OS (Debian) + Python packages in both images | 54 HIGH, 0 CRITICAL; 7 had a fix (OpenSSL, zstd) that even the newest `python:3.12-slim` lacked → `apt-get upgrade` in the Dockerfiles → 47 HIGH, none fixable yet |
+| trivy config | the rendered chart + gateway manifests | our apps clean; Qdrant chart ran a root init container (`updateVolumeFsOwnership`, not needed on local-path) and had no pod seccomp; Postgres had a writable root filesystem → all fixed |
+
+CI fails on what can be acted on: an image fails only for HIGH/CRITICAL with a fix
+available (`--ignore-unfixed`); the 47 open ones are mostly util-linux / systemd tools
+(`mount`, `login`, `systemd-homed`) that a non-root, read-only, all-capabilities-dropped
+container cannot use.
