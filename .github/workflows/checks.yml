@@ -18,8 +18,8 @@ jobs:
   benchmark-lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: pip install ruff
       - run: ruff check --isolated --line-length 100 --select E,F,I,UP,B 02-vllm-benchmark  # same rules as 04
@@ -30,8 +30,8 @@ jobs:
       run:
         working-directory: 04-fine-tuning
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip, cache-dependency-path: 04-fine-tuning/pyproject.toml}
       - run: pip install -e '.[dev]'
       - run: ruff check .

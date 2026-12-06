@@ -24,7 +24,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {fetch-depth: 0}   # the whole history, not only the last commit
       - name: Install gitleaks
         run: |
@@ -36,8 +36,8 @@ jobs:
   k8s-config:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
         with: {version: v4.3.2}
       - name: Install trivy
         run: |
