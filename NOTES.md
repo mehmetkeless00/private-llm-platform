@@ -724,7 +724,7 @@ Numbers (5 listings → only "it runs", not a comparison):
 - Open: LiteLLM deploy (disk), Milestone 5 interview, Loki (skipped, disk), GHCR pull secret
   (owner's token decision).
 
-### 2026-12-05 night: LiteLLM gateway deployed
+## 2026-12-05 night — Week 5, Day 5: LiteLLM gateway deployed
 
 - Live smoke test passes: no/wrong key 401, RPM 2 → 200/200/429, model outside the team
   403 (authenticated but forbidden; 401 means "who are you?"), tiny budget → 422, spend per
@@ -738,7 +738,7 @@ Numbers (5 listings → only "it runs", not a comparison):
   node NotReady, taint evictions, disk full again → Colima data disk read-only (e2fsck).
   Lesson: measure RSS of every component and budget the *host*, not just the pods.
 
-### 2026-12-06 early: RAG through the gateway, e2e passes
+## 2026-12-06 early — Week 6, Day 1: RAG through the gateway, e2e passes
 
 - rag-service now calls chat + embeddings through LiteLLM with its own virtual key (team
   `platform-services`). Images rebuilt for d571b2e and loaded with `docker save | ctr import`;
@@ -750,7 +750,7 @@ Numbers (5 listings → only "it runs", not a comparison):
   timed out together). Lesson: a 502 from a healthy-looking service can be the *host*, not
   the code. Check events across namespaces before debugging the app.
 
-### 2026-12-06: Week 4 results in (Kaggle QLoRA run)
+## 2026-12-06 — Week 4, Days 4-5: results in (Kaggle QLoRA run)
 
 - QLoRA r=16 on Llama-3.2-3B, 3,000 listings, 2 epochs: 93.8 min on a free T4, 4.36 GB peak
   (estimate without activations: 2.7 GB). Val loss 0.0315 → 0.0083, still falling: no
@@ -767,3 +767,14 @@ Numbers (5 listings → only "it runs", not a comparison):
   stays on Kaggle (laptop disk).
 - Milestone 4 interview: core intuitions right, answers too short. Use mechanism + my own
   number + one trade-off.
+
+## 2026-12-06 — Week 6, Days 2 and 4: README, CI for the platform, v1.0
+- New CI workflow `platform.yml`: shellcheck on every script, `helm lint`, and kubeconform
+  on the rendered chart + Argo CD apps (26/26 valid, CRD schemas from the datree catalog).
+- shellcheck found real issues: unquoted `$(printf ...)` for secret values (a value with a
+  space would split into two arguments; now an array), and `$?` of a `[[ ]]` test in e2e.sh.
+- README numbers aligned: RAG 93.8% is the service default (k=4); 95.8% needs k=8. A
+  headline number must match what the deployed config does.
+- Tagged `v1.0` with a GitHub release.
+- Not re-run on the cluster since the edits: `e2e.sh` (helper rewritten) and the new
+  service-key step in `up.sh` (needs a fresh cluster).

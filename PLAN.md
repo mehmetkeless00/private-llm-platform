@@ -13,6 +13,7 @@
 | Re-run / second training config (if needed) | W4D6 | same | 2-4 h | ~2-4 USD |
 | Live demo recording with vLLM + LoRA (optional) | W6D3 | 24 GB card | 1-2 h | ~1-2 USD |
 | **Planned total** | | | **~13-18 h** | **~15-25 USD** |
+| **Actual** | W2D3, W4D4 | free Kaggle T4 (not RunPod) | ~4 h | **0 USD** |
 
 \*Check current RunPod prices before each session; numbers are rough. The remaining
 ~30-45 USD is a safety margin for mistakes (a forgotten running pod is the #1 risk).
