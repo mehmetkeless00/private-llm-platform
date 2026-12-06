@@ -255,7 +255,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 
 ### Day 2 — Architecture & README
 - [x] Architecture diagram (Mermaid or Excalidraw) — data never leaves the company boundary (Mermaid in the root README)
-- [ ] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost (fine-tuning result in)
+- [x] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost
 - ✅ README reviewed and pushed
 
 ### Day 3 — Demo video (🟣 optional 1-2 h GPU for the live vLLM + LoRA part)

@@ -100,7 +100,7 @@ Each phase can also run alone; see its README.
 
 | Item | Spend |
 |---|---|
-| GPU (Kaggle T4, vLLM benchmark ~1 h + QLoRA training/eval ~3 h) | $0 |
+| GPU (Kaggle T4, vLLM benchmark ~1 h + QLoRA training + evals 2 h 25 min) | $0 |
 | Everything else (laptop, GitHub, GHCR) | $0 |
 
 The plan's budget was 50-70 USD of rented GPUs; free GPUs covered every run.
