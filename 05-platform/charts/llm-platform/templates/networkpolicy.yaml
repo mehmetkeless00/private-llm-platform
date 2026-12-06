@@ -1,0 +1,106 @@
+{{- /*
+Network policies: default deny in this namespace, then one allow-list per app.
+Enforced by k3s's built-in controller (kube-router). Traffic that never crosses the pod
+network is not affected: `kubectl port-forward` (enters the pod's own network namespace)
+and kubelet probes (kube-router accepts traffic from the pod's own node).
+
+The model host (Ollama on the Mac, later vLLM) is outside the cluster, so it cannot have an
+ingress policy here: the only place to stop a pod from calling it directly, around the
+gateway's keys, budgets and spend log, is that pod's egress. Hence modelHost.blockIn.
+*/ -}}
+{{- with .Values.networkPolicy }}
+{{- if .enabled }}
+{{- $ns := $.Release.Namespace }}
+{{- $dns := dict "to" (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns")))) "ports" (list (dict "protocol" "UDP" "port" 53) (dict "protocol" "TCP" "port" 53)) }}
+{{- $monitoring := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" .monitoringNamespace)) }}
+---
+# Nothing in or out unless a policy below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - {{- toYaml $dns | nindent 6 }}
+{{- if (index $.Values.apps "ollama-api").enabled }}
+---
+# ollama-api (Week 1 service, own API keys): Prometheus in, the model host out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama-api
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: ollama-api}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{{ toJson $monitoring }}]
+      ports: [{port: http}]
+  egress:
+    - to: [{ipBlock: {cidr: {{ $.Values.ollama.external.address }}/32}}]
+      ports: [{protocol: TCP, port: {{ $.Values.ollama.external.port }}}]
+{{- end }}
+{{- if (index $.Values.apps "rag-service").enabled }}
+---
+# rag-service: Prometheus in; out only to Qdrant and the gateway (never the model host).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rag-service
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: rag-service}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{{ toJson $monitoring }}]
+      ports: [{port: http}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: qdrant}}}]
+      ports: [{protocol: TCP, port: 6333}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .gatewayNamespace }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
+      ports: [{protocol: TCP, port: 4000}]
+{{- end }}
+{{- if $.Values.qdrant.enabled }}
+---
+# Qdrant has no auth: only rag-service may talk to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: qdrant
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: qdrant}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: rag-service}}}]
+      ports: [{protocol: TCP, port: 6333}]
+{{- end }}
+{{- range .modelHost.blockIn }}
+---
+# Pods in namespace {{ . }} may go anywhere except the model host: model calls go through
+# the gateway. (NetworkPolicies only allow; ipBlock.except is how to carve out one address.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: no-direct-model-access
+  namespace: {{ . }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [{{ $.Values.ollama.external.address }}/32]}}]
+{{- end }}
+{{- end }}
+{{- end }}

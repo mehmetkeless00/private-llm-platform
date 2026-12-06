@@ -806,3 +806,19 @@ Numbers (5 listings → only "it runs", not a comparison):
   Application health check.
 - First `/ask` lost to a swap stall again; warmed the models first, then 8/8.
 - Lesson: a fresh install on a slow network tests things a warm cluster never does.
+
+## 2026-12-06 — Week 6: security review (after "AI checked it, it's safe")
+- Reviewed the repo myself first, then verified every finding live from a throwaway pod.
+- Found: Ollama reachable directly from any pod (gateway keys/budgets bypassable), rag-service
+  and Qdrant with no auth, LiteLLM `/metrics` open, no dependency scanning.
+- Fixed with NetworkPolicies (default deny + allow-lists in `llm` and `gateway`, "anything
+  but the model host" egress elsewhere). Re-probe: all blocked, internet still OK,
+  Prometheus targets up, e2e 8/8.
+- The model host lives outside the cluster: no ingress policy possible, only egress per
+  namespace. In-cluster vLLM would make it one ingress policy.
+- kube-router race: a pod is unpoliced for its first seconds (first probe still got 200).
+- Added `pip-audit` to CI (clean), Dependabot alerts + weekly update PRs.
+- Good already: no secrets in git history, Ollama bound to 127.0.0.1 only, non-root
+  containers, constant-time key compare, upload size/type checks, least-privilege CI.
+- Lesson: "the gateway enforces limits" was a promise, not a control, until the network
+  made the gateway the only path.

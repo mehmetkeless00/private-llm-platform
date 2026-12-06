@@ -372,7 +372,8 @@ still four things only showed up live:
    a new sync picked up the fixed Job.
 3. **`/metrics` returned 401** to Prometheus: auth is on by default for metrics in this
    version. Set `require_auth_for_metrics_endpoint: false`; the Service is
-   cluster-internal (production: a NetworkPolicy allowing only `monitoring`, or a scrape key).
+   cluster-internal (production: a NetworkPolicy allowing only `monitoring`, or a scrape key;
+   since Week 6 the NetworkPolicy is there, see "Network policies" below).
 4. **Memory: the cluster outgrew the 4 GB VM.** The proxy runs at ~625 MB RSS. With
    everything else (k3s itself ~1 GB, Prometheus 410 MB, Argo CD 340 MB, Grafana 200 MB) the
    VM hit **global OOM** (`dmesg`: `global_oom`, victim `litellm`), not the pod's 1 Gi
@@ -458,3 +459,46 @@ nothing audits or rotates them.
   and committing.
 - Either way: encryption at rest for etcd, RBAC so only the owning namespace's service
   accounts can read a Secret, and short-lived keys (the gateway's `duration`) for people.
+
+## Network policies (Week 6 security review)
+
+A security review found that inside the cluster nothing was enforced by the network. From
+a throwaway pod in `default`, with no key, all of these answered:
+
+| Target | Before | After |
+|---|---|---|
+| Ollama directly (`ollama.llm:11434`), **around the gateway** | 200 | blocked |
+| rag-service `/documents` (upload, delete, `/ask` on the service's gateway budget) | 200 | blocked |
+| Qdrant (no auth at all) | 200 | blocked |
+| LiteLLM `/metrics` (spend, key aliases, team names, no auth) | 200 | blocked |
+| the internet | 200 | 200 |
+
+The first row mattered most: keys, rate limits, budgets and the spend log only held for
+clients that chose to use the gateway. Now they are enforced:
+
+- `charts/llm-platform/templates/networkpolicy.yaml` (namespace `llm`): default deny; Prometheus
+  may scrape the apps; rag-service may call only Qdrant and LiteLLM; only rag-service may
+  call Qdrant; ollama-api (own API keys) may call the model host.
+- `gateway/db/networkpolicy.yaml` (namespace `gateway`): default deny; LiteLLM is reachable
+  from rag-service, Prometheus, and namespaces labelled `llm-platform/gateway-client=true`
+  (a team opts in, and still needs a key); only LiteLLM may call the model host; Postgres
+  only from its own namespace.
+- The model host is **outside** the cluster (Ollama on the Mac), so it cannot have an
+  ingress policy. The only control point is each pod's egress: namespaces in
+  `networkPolicy.modelHost.blockIn` get "anywhere except the model host"
+  (`ipBlock.except`). A new namespace needs an entry; a policy engine (Kyverno generate
+  rules) would add it automatically. With vLLM inside the cluster this becomes one ingress
+  policy on the model server.
+
+Verified: the probe above, Prometheus targets still `up`, `e2e.sh` 8/8 with the policies on.
+Learned: k3s's kube-router adds a new pod to its rule sets a few seconds after the pod
+starts; a probe that ran immediately still reached Ollama. Policies are not a guarantee
+for a pod's first seconds.
+
+Not changed, on purpose: `port-forward` still works (it enters the pod's own network
+namespace), so the demo and the scripts are unaffected. Kubelet probes come from the node,
+which kube-router allows.
+
+**Dependencies:** CI now runs `pip-audit` on both lock files (no known vulnerabilities on
+2026-12-06), Dependabot alerts are on, and `.github/dependabot.yml` opens weekly update PRs
+for Actions, the Docker base images and the Python packages.

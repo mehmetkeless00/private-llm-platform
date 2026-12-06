@@ -42,6 +42,9 @@ jobs:
       - run: pip install -r requirements.lock -e '.[dev]'
       - run: ruff check .
       - run: pytest -q
+      # Known vulnerabilities (PyPI advisory DB / OSV) in exactly what ships in the image.
+      # --no-deps: the lock file already lists every package, pinned.
+      - run: pip install pip-audit && pip-audit --no-deps --disable-pip -r requirements.lock
 
   build:
     needs: test

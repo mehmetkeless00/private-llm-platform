@@ -76,6 +76,18 @@ apps:
     extraVolumes:
       - {name: model-cache, mountPath: /app/model_cache}   # reranker download (emptyDir)
 
+# NetworkPolicies (templates/networkpolicy.yaml): default deny in this namespace, then an
+# allow-list per app. The gateway namespace has its own (gateway/db/networkpolicy.yaml).
+networkPolicy:
+  enabled: true
+  monitoringNamespace: monitoring   # Prometheus scrapes from here
+  gatewayNamespace: gateway         # rag-service may call LiteLLM there
+  modelHost:
+    # Namespaces whose pods must not call the model host directly (bypassing the gateway).
+    # This namespace is covered by default-deny; gateway by its own policy. A namespace
+    # created later needs an entry here (or a policy engine like Kyverno to add it).
+    blockIn: [default, monitoring, argocd]
+
 # Prometheus Operator objects (needs the monitoring app: kube-prometheus-stack CRDs).
 monitoring:
   enabled: true

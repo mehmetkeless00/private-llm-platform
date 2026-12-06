@@ -1,0 +1,72 @@
+# Network policies for the gateway namespace (synced by the litellm-db Application, which
+# deploys this folder). Default deny, then:
+#   - LiteLLM: in from clients (rag-service's namespace, Prometheus, and any namespace
+#     labelled llm-platform/gateway-client=true); out to Postgres and the model host only.
+#   - Postgres: in from this namespace only (LiteLLM and its migration Job).
+# Restricting who reaches LiteLLM at all also covers /metrics, which has no auth (spend,
+# key aliases, team names): readable from llm and monitoring only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: litellm
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: litellm}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: llm}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: rag-service}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+        # a team's namespace opts in with this label (and still needs a virtual key)
+        - namespaceSelector: {matchLabels: {llm-platform/gateway-client: "true"}}
+      ports: [{protocol: TCP, port: 4000}]
+  egress:
+    # the model host: Ollama on the Mac, as seen from the Colima VM (values.yaml of the chart)
+    - to: [{ipBlock: {cidr: 192.168.5.2/32}}]
+      ports: [{protocol: TCP, port: 11434}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: litellm-postgres}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {}}]
+      ports: [{protocol: TCP, port: 5432}]
+---
+# Every pod here (LiteLLM, the migration Job) may reach Postgres.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-postgres
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: litellm-postgres}}}]
+      ports: [{protocol: TCP, port: 5432}]
