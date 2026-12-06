@@ -11,7 +11,9 @@ ensure() {  # ensure <namespace> <name> <key=value>...
   if kubectl -n "$ns" get secret "$name" >/dev/null 2>&1; then
     echo "exists: $ns/$name"
   else
-    kubectl -n "$ns" create secret generic "$name" $(printf -- '--from-literal=%s ' "$@") >/dev/null
+    local args=() kv
+    for kv in "$@"; do args+=("--from-literal=$kv"); done   # an array: values stay one word each
+    kubectl -n "$ns" create secret generic "$name" "${args[@]}" >/dev/null
     echo "created: $ns/$name"
   fi
 }

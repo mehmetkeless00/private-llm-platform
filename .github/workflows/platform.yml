@@ -38,6 +38,7 @@ jobs:
       - name: Chart lint + render
         working-directory: 05-platform/charts/llm-platform
         run: |
+          helm repo add qdrant https://qdrant.github.io/qdrant-helm
           helm dependency build
           helm lint --strict .
           helm template llm-platform . --namespace llm > /tmp/rendered.yaml

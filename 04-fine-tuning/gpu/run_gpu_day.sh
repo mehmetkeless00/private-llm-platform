@@ -96,7 +96,7 @@ if has serve; then
     --enable-lora --max-lora-rank 16 --lora-modules "listings-lora=adapters/$RUN" \
     > "$RESULTS_DIR/vllm-$RUN.log" 2>&1 &
   echo $! > .vllm.pid
-  for i in $(seq 1 120); do
+  for _ in $(seq 1 120); do
     curl -sf "http://127.0.0.1:${PORT}/health" > /dev/null && break
     kill -0 "$(cat .vllm.pid)" 2>/dev/null || { tail -40 "$RESULTS_DIR/vllm-$RUN.log"; exit 1; }
     sleep 5

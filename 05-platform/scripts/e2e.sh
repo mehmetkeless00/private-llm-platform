@@ -32,7 +32,8 @@ for url in "$GW/health/liveliness" "$RAG/live" "$PROM/-/ready"; do
 done
 
 fails=0
-check() {  # check <name> <condition result: 0 = pass> <detail>
+ok() { "$@" && echo 0 || echo 1; }   # ok <command...>: prints 0 if it succeeds, 1 if not
+check() {  # check <name> <0 = pass> <detail>
   if [[ "$2" == 0 ]]; then echo "PASS  $1  $3"; else echo "FAIL  $1  $3"; fails=$((fails + 1)); fi
 }
 jq_() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
@@ -45,13 +46,13 @@ rag_spend() {
 
 echo "== 1. gateway"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$GW/v1/models")
-check "no key -> 401" "$([[ $code == 401 ]]; echo $?)" "($code)"
+check "no key -> 401" "$(ok test "$code" = 401)" "($code)"
 KEY=$(curl -s -X POST "$GW/key/generate" -H "Authorization: Bearer $MASTER" -H 'Content-Type: application/json' \
   -d '{"key_alias":"e2e-'"$(date +%s)"'","duration":"10m","rpm_limit":10,"models":["llama3.2-3b"]}' | jq_ 'd["key"]')
 reply=$(curl -s "$GW/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   -d '{"model":"llama3.2-3b","max_tokens":10,"messages":[{"role":"user","content":"Reply with the word ready."}]}' \
   | jq_ 'd["choices"][0]["message"]["content"].strip()')
-check "team key -> chat answer" "$([[ -n $reply ]]; echo $?)" "\"$reply\""
+check "team key -> chat answer" "$(ok test -n "$reply")" "\"$reply\""
 
 echo "== 2. RAG: upload -> cited answer"
 spend_before=$(rag_spend)
@@ -65,25 +66,25 @@ Reptiles are not allowed in any Harbourview Lettings property.
 EOF
 code=$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$tmp/$DOC.txt" -F "doc_id=$DOC" "$RAG/documents")
 rm -rf "$tmp"
-check "upload -> 201" "$([[ $code == 201 ]]; echo $?)" "($code)"
+check "upload -> 201" "$(ok test "$code" = 201)" "($code)"
 out=$(curl -s "$RAG/ask" -H 'Content-Type: application/json' \
   -d '{"question":"How much is the pet deposit at Harbourview Lettings?","doc_id":"'"$DOC"'"}')
 ans=$(jq_ 'd["answer"]' <<<"$out")
 cited=$(jq_ 'any(s["cited"] for s in d["sources"])' <<<"$out")
-check "answer has the fact" "$(grep -q 350 <<<"$ans"; echo $?)" "\"${ans:0:90}\""
-check "answer cites the document" "$([[ $cited == True ]]; echo $?)" ""
+check "answer has the fact" "$(ok grep -q 350 <<<"$ans")" "\"${ans:0:90}\""
+check "answer cites the document" "$(ok test "$cited" = True)" ""
 
 echo "== 3. the RAG answer went through the gateway"
 sleep 5   # spend is written asynchronously
 spend_after=$(rag_spend)
 check "rag-service key spend grew" \
-  "$(python3 -c "import sys; sys.exit(0 if $spend_after > $spend_before else 1)"; echo $?)" \
+  "$(ok python3 -c "import sys; sys.exit(0 if $spend_after > $spend_before else 1)")" \
   "(\$$spend_before -> \$$spend_after)"
 
 echo "== 4. metrics in Prometheus"
 q() { curl -s "$PROM/api/v1/query" --data-urlencode "query=$1" | jq_ 'len(d["data"]["result"])'; }
-check "RAG stage timings scraped" "$([[ $(q 'rag_stage_duration_seconds_count') -gt 0 ]]; echo $?)" ""
-check "gateway target up" "$([[ $(q 'up{namespace="gateway"} == 1') -gt 0 ]]; echo $?)" ""
+check "RAG stage timings scraped" "$(ok test "$(q 'rag_stage_duration_seconds_count')" -gt 0)" ""
+check "gateway target up" "$(ok test "$(q 'up{namespace="gateway"} == 1')" -gt 0)" ""
 
 echo "== $fails failed"
 exit $((fails > 0))
