@@ -417,6 +417,20 @@ happened again and liveness probes restarted several pods; free disk fell below 
 run the platform and the model side by side with anything else open. That is the
 strongest argument in this repo for putting the model server on its own machine.
 
+**Fresh-cluster test (2026-12-06,
+[`results/e2e-2026-12-06-fresh.txt`](results/e2e-2026-12-06-fresh.txt)):** `k3d cluster
+delete`, then `up.sh` on a phone hotspot, then `e2e.sh`: **8/8**. Two lessons:
+
+- On a weak network the kubelet's parallel pulls hit TLS handshake timeouts and the first
+  pull of ~2-3 GB took over an hour. Nothing broke: pods waited in `ImagePullBackOff`,
+  kubelet kept retrying, and re-running `up.sh` finished the job.
+- It found a real ordering bug: `llm-platform` and `litellm` need the ServiceMonitor /
+  PrometheusRule CRDs from `monitoring`. Their 5 sync retries (~10 min) ran out before
+  monitoring was installed, and Argo CD does not retry again until the next commit. Now
+  `retry.limit: -1` (backoff capped at 5 min) in both Applications.
+- The first `/ask` was again lost to a swap stall (rag-service restarted by its liveness
+  probe mid-request); with the models loaded into Ollama beforehand the run passed.
+
 ## Secrets
 
 | Secret | Namespace | Created by | Used by |

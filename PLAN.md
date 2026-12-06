@@ -250,9 +250,9 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 
 ### Day 1 — End-to-end integration
 - [x] RAG service calls the model through LiteLLM (one gateway for everything) (own virtual key, `gateway/service-keys.sh`)
-- [x] `e2e.sh`: create key → upload document → ask question → check Grafana metrics (8/8 on the live cluster, `05-platform/results/e2e-2026-12-05.txt`; not yet on a *fresh* cluster)
+- [x] `e2e.sh`: create key → upload document → ask question → check Grafana metrics (8/8 on the live cluster, `05-platform/results/e2e-2026-12-05.txt`; 8/8 on a fresh cluster, `e2e-2026-12-06-fresh.txt`)
 - [x] Secrets handling note (k8s Secrets now; Sealed Secrets / External Secrets as next step) (`05-platform/README.md` → Secrets)
-- ✅ `e2e.sh` passes on a fresh `k3d` cluster
+- ✅ `e2e.sh` passes on a fresh `k3d` cluster (2026-12-06, from `k3d cluster delete` to 8/8)
 
 ### Day 2 — Architecture & README
 - [x] Architecture diagram (Mermaid or Excalidraw) — data never leaves the company boundary (Mermaid in the root README)

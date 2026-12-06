@@ -792,3 +792,17 @@ Numbers (5 listings → only "it runs", not a comparison):
 - Lesson: checks that read asynchronous data (spend batches, 15 s scrapes) must poll, not
   sleep a fixed time. And a test that kills the machine it runs on measures the machine.
 - Still open: a clean 8/8 run with the polling checks, on a fresh cluster, with more disk.
+
+## 2026-12-06 — Week 6: fresh-install test (phone hotspot)
+- `k3d cluster delete llm` → `up.sh` → `e2e.sh`: **8/8** on a fresh cluster
+  (`05-platform/results/e2e-2026-12-06-fresh.txt`). The service key was created by `up.sh`.
+- Weak network: kubelet's parallel image pulls hit TLS handshake / DNS timeouts; the first
+  `up.sh` stopped after its 15 min wait. Kubelet kept retrying on its own and everything
+  was pulled within ~1 h; a second `up.sh` finished. Idempotent scripts paid off.
+- Bug found: `llm-platform` / `litellm` need monitoring's CRDs (ServiceMonitor,
+  PrometheusRule). Their 5 retries (~10 min) were used up before monitoring existed, and
+  Argo CD never retried again. Fix: `retry.limit: -1` (cc751c6). Ordering between apps
+  of an app-of-apps is not guaranteed; either retry forever or use sync waves with an
+  Application health check.
+- First `/ask` lost to a swap stall again; warmed the models first, then 8/8.
+- Lesson: a fresh install on a slow network tests things a warm cluster never does.
