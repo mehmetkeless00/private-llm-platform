@@ -3,10 +3,10 @@
 Retrieval-augmented generation over real-estate documents with Qdrant: document upload,
 answers with citations, and retrieval/answer evaluation.
 
-Status: working API (upload, list, delete, ask with cited answers). Measured on a
-48-question eval set over 27 documents: hybrid search + a jurisdiction filter raised
-retrieval hit@5 from 0.90 to 1.00 and manually checked answer accuracy from 87.5% to 93.8%
-(below). Runs with one command: `docker compose up` (API + Qdrant; Ollama stays on the host).
+Status: working API (upload, list, delete, ask with cited answers). Measured on an eval
+set of 54 questions (48 answerable, 6 unanswerable) over 27 documents: hybrid search + a
+jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and manually checked answer
+accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs with one command: `docker compose up` (API + Qdrant; Ollama stays on the host).
 
 ## Architecture
 

@@ -36,7 +36,7 @@ curl -s localhost:18001/ask -H 'Content-Type: application/json' \
 ```
 **Say:** "The answer cites its sources: document and page. Retrieval is hybrid (BM25 +
 vectors) with a jurisdiction filter; that fixed the main failure, answering an NSW question
-from a Victoria guide. Correct answers went from 87.5 to 95.8 percent on my eval set, and
+from a Victoria guide. Correct answers went from 87.5 to almost 94 percent on my eval set, and
 numbers in the answer are checked against the cited text."
 
 ### 2:00 – 2:45 · Fine-tuned extraction

@@ -4,7 +4,10 @@ Kubernetes deployment of the whole stack on the laptop: production Docker images
 Helm, ArgoCD (GitOps), Prometheus/Grafana monitoring, and a LiteLLM gateway with API keys
 and rate limiting.
 
-Status: Week 5 in progress — see [`PLAN.md`](../PLAN.md).
+Status: done. `scripts/up.sh` brings everything up from zero, `scripts/e2e.sh` checks it end
+to end (8/8, Week 6 below). CI: images built and pushed per commit
+(`.github/workflows/images.yml`); chart, Argo CD apps and scripts checked by
+`.github/workflows/platform.yml` (helm lint, kubeconform on all 26 objects, shellcheck).
 
 ## Architecture
 

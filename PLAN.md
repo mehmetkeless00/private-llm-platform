@@ -264,7 +264,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Demo video uploaded (YouTube unlisted / LinkedIn) and linked in README
 
 ### Day 4 — Polish
-- [ ] Code cleanup, lint + tests in GitHub Actions, per-phase READMEs consistent
+- [x] Code cleanup, lint + tests in GitHub Actions, per-phase READMEs consistent (ruff + pytest for 01-04; new `platform.yml`: helm lint, kubeconform 26/26, shellcheck; README numbers aligned)
 - [ ] Tag `v1.0`
 - ✅ CI green, release tagged
 
