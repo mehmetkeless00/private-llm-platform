@@ -87,9 +87,10 @@ for _ in $(seq 1 90); do
     kubectl -n gateway port-forward svc/litellm 14000:4000 >/dev/null 2>&1 & pf=$!
     for _ in $(seq 1 20); do curl -sf localhost:14000/health/liveliness >/dev/null && break; sleep 1; done
     bash 05-platform/gateway/service-keys.sh || true   # retried on the next loop if it failed
-    kill "$pf" 2>/dev/null || true
+    kill "$pf" 2>/dev/null; wait "$pf" 2>/dev/null || true   # wait: no "Terminated" job message
   fi
-  if [[ -n "$status" ]] && ! grep -qvE '=Synced/Healthy$' <<<"$(tr ' ' '\n' <<<"${status% }")"; then
+  if [[ -n "$status" ]] && ! grep -qvE '=Synced/Healthy$' <<<"$(tr ' ' '\n' <<<"${status% }")" &&
+     kubectl -n llm get secret rag-service-llm-key >/dev/null 2>&1; then
     printf '\n\nall Applications Synced/Healthy\n'
     kubectl get pods -A --field-selector=status.phase!=Succeeded | grep -v kube-system
     exit 0

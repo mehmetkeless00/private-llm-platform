@@ -21,6 +21,8 @@ cleanup() {
   kill "${pids[@]}" 2>/dev/null || true
 }
 trap cleanup EXIT
+# set -e stops at the first failing command; say where, instead of exiting silently
+trap 'echo "ABORTED at line $LINENO: $BASH_COMMAND (port-forward or service down?)" >&2' ERR
 forward() {  # forward <namespace> <service> <local:remote>
   kubectl -n "$1" port-forward "svc/$2" "$3" >/dev/null 2>&1 & pids+=($!)
 }
