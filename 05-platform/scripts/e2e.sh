@@ -77,16 +77,24 @@ check "answer has the fact" "$(ok grep -q 350 <<<"$ans")" "\"${ans:0:90}\""
 check "answer cites the document" "$(ok test "$cited" = True)" ""
 
 echo "== 3. the RAG answer went through the gateway"
-sleep 5   # spend is written asynchronously
-spend_after=$(rag_spend)
+# Spend is written to Postgres in batches, asynchronously: poll up to a minute.
+grew() { python3 -c "import sys; sys.exit(0 if $1 > $2 else 1)"; }
+for _ in $(seq 1 12); do
+  sleep 5; spend_after=$(rag_spend)
+  grew "$spend_after" "$spend_before" && break
+done
 check "rag-service key spend grew" \
-  "$(ok python3 -c "import sys; sys.exit(0 if $spend_after > $spend_before else 1)")" \
+  "$(ok grew "$spend_after" "$spend_before")" \
   "(\$$spend_before -> \$$spend_after)"
 
 echo "== 4. metrics in Prometheus"
 q() { curl -s "$PROM/api/v1/query" --data-urlencode "query=$1" | jq_ 'len(d["data"]["result"])'; }
-check "RAG stage timings scraped" "$(ok test "$(q 'rag_stage_duration_seconds_count')" -gt 0)" ""
-check "gateway target up" "$(ok test "$(q 'up{namespace="gateway"} == 1')" -gt 0)" ""
+seen() {  # seen <PromQL>: has a result within ~1 min (scrape interval 15 s)
+  for _ in $(seq 1 12); do [[ $(q "$1") -gt 0 ]] && return 0; sleep 5; done; return 1
+}
+# max_over_time: still counts if the pod restarted (counter reset) after being scraped
+check "RAG stage timings scraped" "$(ok seen 'max_over_time(rag_stage_duration_seconds_count[10m]) > 0')" ""
+check "gateway target up" "$(ok seen 'up{namespace="gateway"} == 1')" ""
 
 echo "== $fails failed"
 exit $((fails > 0))

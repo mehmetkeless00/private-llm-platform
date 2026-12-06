@@ -778,3 +778,17 @@ Numbers (5 listings → only "it runs", not a comparison):
 - Tagged `v1.0` with a GitHub release.
 - Not re-run on the cluster since the edits: `e2e.sh` (helper rewritten) and the new
   service-key step in `up.sh` (needs a fresh cluster).
+
+## 2026-12-06 — Week 6: re-test of the new scripts (key rotation + e2e)
+- Deleted the rag-service key Secret and re-ran `up.sh`: found 3 bugs (old key alias still
+  in Postgres → `/key/generate` failed, hidden by `curl -f`; `up.sh` still said "healthy";
+  `e2e.sh` exited silently). Fixed: revoke-then-issue, pods restarted with the new key, `up.sh`
+  waits for the Secret, ERR trap in `e2e.sh`. Rotation verified live.
+- `e2e.sh` with the new key: 5/8. The user path passed (401, team key chat, upload, cited
+  "350 pounds"); spend and the two Prometheus checks failed because the Mac stalled (swap
+  6.6 GB, 0.8 GB disk free, node NotReady, rag-service killed by its liveness probe right
+  after answering, so its counters reset). The checks now poll for up to a minute and use
+  `max_over_time`, so a slow host or a restart after the answer no longer fails them.
+- Lesson: checks that read asynchronous data (spend batches, 15 s scrapes) must poll, not
+  sleep a fixed time. And a test that kills the machine it runs on measures the machine.
+- Still open: a clean 8/8 run with the polling checks, on a fresh cluster, with more disk.
