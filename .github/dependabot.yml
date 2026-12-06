@@ -13,6 +13,11 @@ updates:
   - package-ecosystem: docker
     directories: [/01-ollama-api, /03-rag-service]
     schedule: {interval: weekly}
+    # Python 3.12 is a project choice (CLAUDE.md, pyproject requires-python): only patch
+    # rebuilds of 3.12-slim; moving to a new Python is a deliberate change, not a weekly PR.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: pip
     directories: [/01-ollama-api, /03-rag-service]
     schedule: {interval: weekly}
