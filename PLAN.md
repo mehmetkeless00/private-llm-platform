@@ -190,17 +190,17 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Dry run produces an adapter; base+RAG metrics in `results/`
 
 ### Day 4 — 🟣 GPU DAY: train, evaluate, serve
-- [ ] QLoRA training run (watch train/val loss), push adapter to HF Hub
-- [ ] Serve base + adapter with vLLM (`--enable-lora --lora-modules`), run eval for base vs fine-tuned
+- [x] QLoRA training run (watch train/val loss), push adapter to HF Hub (Kaggle T4, 94 min, val loss 0.0315 → 0.0083, no overfitting; HF push skipped: no token on Kaggle, adapter kept locally)
+- [x] Serve base + adapter with vLLM (`--enable-lora --lora-modules`), run eval for base vs fine-tuned (F1 0.667 / 0.792 (5-shot) / 0.975; hallucination 44.9% / 23.7% / 1.4%)
 - [ ] Bonus if time: merge + export GGUF to run the fine-tuned model in local Ollama (prepared: `merge` step + `scripts/ollama_import.sh`, tested with the dry-run adapter; Ollama 0.40 has no LoRA support, needs RoPE key fix)
-- [ ] Copy results off, **terminate the pod**, log cost
+- [x] Copy results off, **terminate the pod**, log cost (Kaggle session ended on its own; $0)
 - ✅ Metrics: base vs base+RAG vs fine-tuned on the same test set
 
 ### Day 5 — Analysis & write-up  🏁 Milestone 4
-- [ ] Error analysis: which fields improved, failure examples, overfitting signs
-- [ ] `04-fine-tuning/README.md`: dataset, training config, loss curves, results table, cost, "fine-tune vs RAG" conclusion
+- [x] Error analysis: which fields improved, failure examples, overfitting signs (remaining city errors mostly label noise)
+- [x] `04-fine-tuning/README.md`: dataset, training config, loss curves, results table, cost, "fine-tune vs RAG" conclusion
 - ✅ Published fine-tuning report
-- [ ] Milestone interview (3 questions)
+- [x] Milestone interview (3 questions) (few-shot vs fine-tuning, QLoRA memory, why the LoRA was slower per request)
 
 ### Day 6 — Buffer (or 🟣 second training run if Day 4 failed/underperformed)
 - [x] Catch up; weekly recap in `NOTES.md` (+ `scripts/up.sh` rewritten as an idempotent bootstrap: cluster → images → secrets → Argo CD → root app)
@@ -255,11 +255,11 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 
 ### Day 2 — Architecture & README
 - [x] Architecture diagram (Mermaid or Excalidraw) — data never leaves the company boundary (Mermaid in the root README)
-- [ ] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost (draft written; fine-tuning result pending)
+- [ ] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost (fine-tuning result in)
 - ✅ README reviewed and pushed
 
 ### Day 3 — Demo video (🟣 optional 1-2 h GPU for the live vLLM + LoRA part)
-- [x] Write a 3-5 min demo script (`DEMO.md`; fine-tuning step filled in after the results)
+- [x] Write a 3-5 min demo script (`DEMO.md`, with a real fine-tuning example: listing 5197727408)
 - [ ] Record: upload doc → cited answer → fine-tuned extraction → Grafana → rate limit 429
 - ✅ Demo video uploaded (YouTube unlisted / LinkedIn) and linked in README
 

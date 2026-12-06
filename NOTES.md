@@ -749,3 +749,21 @@ Numbers (5 listings → only "it runs", not a comparison):
 - First run failed with 502: Ollama loading on an 8 GB Mac stalled the whole VM (all probes
   timed out together). Lesson: a 502 from a healthy-looking service can be the *host*, not
   the code. Check events across namespaces before debugging the app.
+
+### 2026-12-06: Week 4 results in (Kaggle QLoRA run)
+
+- QLoRA r=16 on Llama-3.2-3B, 3,000 listings, 2 epochs: 93.8 min on a free T4, 4.36 GB peak
+  (estimate without activations: 2.7 GB). Val loss 0.0315 → 0.0083, still falling: no
+  overfitting.
+- Test (200, same vLLM server): F1 0.667 → 0.792 (5-shot) → 0.975; hallucination 44.9% →
+  23.7% → 1.4%; all 7 fields right 10% → 31% → 88%; `pets_allowed` 0.18 → 0.31 → 0.98.
+- Checked: no test listing in train (exact text); val loss curve; error examples. Several
+  "hallucinated" cities are stated in the text and missing from the labels: the test set's
+  label noise is now the ceiling.
+- Surprise: the fine-tuned model was the slowest per request on vLLM (3.45 s vs 2.96 s for
+  5-shot) with the same answer length. GPU prefill is cheap, decode dominates, and an
+  unmerged LoRA adds work to every decode step. Merge for one task; multi-LoRA for many.
+- Cost: $0 (Kaggle). Downloaded only the .tgz (results + adapter); the merged 6.4 GB model
+  stays on Kaggle (laptop disk).
+- Milestone 4 interview: core intuitions right, answers too short. Use mechanism + my own
+  number + one trade-off.

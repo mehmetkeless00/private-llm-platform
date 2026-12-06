@@ -4,12 +4,14 @@ QLoRA fine-tuning of a small instruct model on a real-estate task (listing descr
 structured JSON), evaluated against the base model and a RAG baseline, and served as a
 LoRA adapter with vLLM.
 
-Status: Day 3 done. Dataset chosen ([`DATASET.md`](DATASET.md)): UCI *Apartment for Rent
-Classified*, 99,492 US rental listings, CC BY 4.0. Base model: `Llama-3.2-3B-Instruct`
-(same family as the local Ollama model). Concepts and memory math:
-[`CONCEPTS.md`](CONCEPTS.md). Data prepared (3,000 / 300 / 200) and zero-shot baseline
-measured, training pipeline dry-run on the laptop, base + RAG measured (below). Next: Day 4,
-GPU day (QLoRA run, vLLM with the adapter, base vs base + RAG vs fine-tuned).
+Status: done. Dataset ([`DATASET.md`](DATASET.md)): UCI *Apartment for Rent Classified*,
+99,492 US rental listings, CC BY 4.0. Base model: `Llama-3.2-3B-Instruct` (same family as
+the local Ollama model). Concepts and memory math: [`CONCEPTS.md`](CONCEPTS.md).
+
+**Result (200 held-out listings, all served by the same vLLM on a T4):** QLoRA r=16 raised
+micro F1 from 0.67 (zero-shot) and 0.79 (5 retrieved examples) to **0.975**, and cut the
+hallucination rate (a value for a field the text does not state) from 45% and 24% to
+**1.4%**. Trained in 94 min on a free Kaggle T4 with 4.4 GB peak GPU memory; cost $0.
 
 ## Task
 
@@ -60,7 +62,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/pytest -q
 ```
 
-## Key numbers so far
+## Key numbers (memory estimates from `scripts/lora_math.py`)
 
 | Llama-3.2-3B, r=16, all linear layers | Value |
 |---|---|
@@ -193,7 +195,98 @@ bash gpu/run_gpu_day.sh                           # setup, train, serve, eval, p
 # then download gpu-day-llama3b-r16.tgz and STOP the GPU
 ```
 
-### Fine-tuned model in local Ollama (Day 4 bonus)
+## Results (Days 4-5): base vs base + RAG vs fine-tuned
+
+Kaggle notebook, 2 x T4 (one used), 2 h 25 min end to end: setup, QLoRA training, vLLM with
+`--enable-lora`, three evals, merge. Raw files: `results/train-llama3b-r16.{json,log}`,
+`results/{base-vllm,base-rag-3shot-vllm,base-rag-5shot-vllm,finetuned-llama3b-r16}.json`,
+`results/vllm-llama3b-r16.log`, `results/summary.csv`. Tables below from `scripts/report.py`.
+
+| Training run | llama3b-r16 |
+|---|---|
+| Device / dtype | T4 (cuda) / float16 |
+| Train / val examples | 3000 / 300 |
+| Optimizer steps | 375 (2 epochs) |
+| Training time | 93.8 min |
+| Peak GPU memory | 4.36 GB (2.7 GB estimated without activations) |
+| Tokens with loss | 10.6% (the JSON answer only) |
+| Train loss first / last | 0.129 / 0.008 |
+| Val loss first / lowest (step) / last | 0.0315 / 0.0083 (376) / 0.0083 |
+
+![loss](results/plots/loss-llama3b-r16.png)
+
+**No overfitting:** validation loss falls until the last step and stays with the training
+loss. A third epoch might still help a little; not needed at this score.
+
+|  | base | base + RAG 3-shot | base + RAG 5-shot | **fine-tuned** |
+|---|---|---|---|---|
+| Micro precision | 0.54 | 0.68 | 0.69 | **0.98** |
+| Micro recall | 0.87 | 0.89 | 0.92 | **0.97** |
+| Micro F1 | 0.667 | 0.769 | 0.792 | **0.975** |
+| Hallucination rate | 44.9% | 24.7% | 23.7% | **1.4%** |
+| All 7 fields correct | 10.0% | 26.0% | 31.0% | **88.0%** |
+| JSON parseable / strict | 95.5% / 85.5% | 100% / 99.5% | 100% / 100% | 100% / 100% |
+| Seconds per listing (1 request at a time) | 2.68 | 2.36 | 2.96 | 3.45 |
+
+| F1 per field | bedrooms | bathrooms | square_feet | price_usd_month | pets_allowed | city | state |
+|---|---|---|---|---|---|---|---|
+| base | 0.71 | 0.70 | 0.85 | 0.58 | 0.18 | 0.81 | 0.64 |
+| base + RAG 3-shot | 0.84 | 0.75 | 0.91 | 0.68 | 0.31 | 0.84 | 0.82 |
+| base + RAG 5-shot | 0.85 | 0.85 | 0.92 | 0.72 | 0.31 | 0.84 | 0.84 |
+| **fine-tuned** | **0.99** | **0.97** | **1.00** | **0.99** | **0.98** | **0.94** | **0.98** |
+
+![compare](results/plots/compare.png)
+
+The vLLM base numbers match the laptop's Ollama baseline (F1 0.667 vs 0.67, hallucination
+45% vs 46%), so the 4-bit Ollama model and the fp16 vLLM model behave the same on this task.
+
+**What changed:**
+- **Precision, not recall.** The base model already finds stated values (recall 0.87); its
+  problem is inventing values for fields the text does not state. Examples in the prompt
+  reduce that by half and then plateau; fine-tuning nearly removes it (precision 0.54 → 0.98).
+- **`pets_allowed`: 0.18 → 0.98.** The field prompting never fixed (F1 ≈ 0.31 for k = 1, 3,
+  5). Its labelling convention (`cats` / `dogs` / `cats_and_dogs` / `no`, `null` when only
+  "pet friendly") is specific to this dataset: 5 examples show a few cases, 3,000 show the
+  whole distribution.
+- **Shorter prompt, same behaviour.** The fine-tuned model gets the zero-shot prompt; the
+  behaviour lives in 24 M adapter weights instead of 5 examples per request.
+
+**Latency.** The fine-tuned model was the slowest per request (3.45 s vs 2.96 s for
+5-shot), although its prompt is much shorter. Answer lengths are the same (137 vs 139
+characters), so the gap is per decoded token: on a GPU the prefill of a long prompt is
+cheap (parallel, compute-bound) and decode dominates; an *unmerged* LoRA adds two small
+matmuls to every linear layer at every decode step (memory-bound at batch 1). For a
+single task, merge the adapter (`merge` step) and the overhead disappears; for many tasks
+or tenants on one GPU, keep vLLM multi-LoRA and accept it. On the laptop the trade-off is
+reversed: Ollama on Metal pays heavily for prefill (5-shot 8.2 s vs zero-shot 3.1 s).
+
+**Error analysis** (`scripts/analyze_errors.py finetuned-llama3b-r16 --field city`): 23
+field errors in 1,400 field decisions; `city` is the weakest field (F1 0.94: 9 missed,
+6 invented, 1 wrong). The remaining errors are mostly the *labels'* limits, not the model's:
+- Gold `null`, model `Cary`: the text says "Apartment Homes in Cary, North Carolina".
+  Gold `null`, model `Clearfield`: "Apartment for rent in Clearfield." The labelling rule
+  (column value kept only if found in the text) missed both; the model is right.
+- Gold `Hyattsville`, model `null`: the text names Hyattsville only as a nearby metro stop
+  next to Silver Spring and Washington, D.C. Ambiguous even for a person.
+- Gold `Rockaway`, model `Rockaway Township`: the text's own name for the place.
+
+So the score is close to the ceiling of this test set; the next gain would come from
+cleaner labels (a manual pass over the 200 test listings), not from more training.
+
+**Not done:** pushing the adapter to the Hugging Face Hub (no token was set on Kaggle;
+the adapter is kept locally in `adapters/llama3b-r16/`, git-ignored), and the Ollama import
+of the merged model (6.4 GB fp16 download; the laptop's disk could not take it).
+
+## Cost
+
+| Run | GPU | Time | Spend |
+|---|---|---|---|
+| Full run | Kaggle T4 | 2 h 25 min | $0 |
+
+Kaggle gives 30 free GPU hours per week. On a rented T4-class card the same 2.5 h would
+cost roughly 1 USD.
+
+## Fine-tuned model in local Ollama (bonus, prepared, not run)
 
 Ollama 0.40 refuses LoRA adapters (`Error: LoRA adapters are no longer supported`), so the
 GPU script merges the adapter into the base (`merge` step, `merged/<run>/`, ~6.4 GB fp16 for

@@ -51,7 +51,7 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
 | 1 | [`01-ollama-api`](01-ollama-api/) | FastAPI over Ollama: streaming, OpenAI-compatible endpoint, API keys, Prometheus metrics, load test | Parallel slots 1 → 4: TTFT p50 at 4 users **15.7 s → 0.22 s**, throughput **2.1×** |
 | 2 | [`02-vllm-benchmark`](02-vllm-benchmark/) | vLLM on a T4: FP16 vs AWQ vs GPTQ, throughput/latency at 1-64 users + GSM8K quality | AWQ: **3.8×** faster decode at 1 user, **535 tok/s** at 64 users, quality within 0.5 pt of FP16 |
 | 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, citations, number grounding, eval set of 54 questions | hit@5 **0.90 → 1.00**, correct answers **87.5% → 95.8%** (manual review) |
-| 4 | [`04-fine-tuning`](04-fine-tuning/) | Listing → JSON extraction (UCI dataset, 3,000 train): baselines, QLoRA on a T4, eval, merge for Ollama | Zero-shot F1 0.67 / hallucination 46% → 5-shot 0.78 / 23.5%; **fine-tuned: run in progress** |
+| 4 | [`04-fine-tuning`](04-fine-tuning/) | Listing → JSON extraction (UCI dataset, 3,000 train): baselines, QLoRA on a T4, eval, merge for Ollama | Hallucination **45% → 24% → 1.4%** (zero-shot → 5 retrieved examples → QLoRA); F1 **0.67 → 0.79 → 0.975**; 94 min on a free T4, 4.4 GB |
 | 5 | [`05-platform`](05-platform/) | Production images, Helm, Argo CD app-of-apps, CI to GHCR, kube-prometheus-stack, alerts, LiteLLM gateway | git → cluster 142 s, self-heal 2 s, TTFT alert fired under load; gateway 401/403/429/422 and `e2e.sh` 8/8 with RAG through the gateway |
 
 ### Highlights
@@ -68,9 +68,11 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
   jurisdiction (an NSW question answered from a Victoria guide): a region filter plus BM25
   fixed it. A 3B LLM judge was unreliable (58-77% vs 88-96% manual), so answers were
   reviewed by hand and numbers are checked against the cited sources automatically.
-- **Examples beat instructions; fine-tuning should beat examples.** Showing 1-5 similar
-  labelled listings halved hallucinations, at 2.7× the latency. Fine-tuning aims for the
-  same behaviour without the long prompt.
+- **Examples beat instructions; fine-tuning beats examples.** Showing 1-5 similar labelled
+  listings halved hallucinations and then plateaued (`pets_allowed` stuck at F1 0.31).
+  QLoRA on 3,000 listings (0.76% of the weights trained) brought hallucinations to 1.4% and
+  `pets_allowed` to 0.98 with the short zero-shot prompt. The remaining errors are mostly
+  label noise: the model found cities the labels missed.
 
 ## Run it
 
