@@ -9,6 +9,9 @@ Everything runs on an **8 GB MacBook** (Ollama + k3d). GPU work (vLLM benchmarks
 training) ran on **free Kaggle T4s: total GPU spend $0**. Every number below comes from a
 raw result file in the repo.
 
+**Demo:** [the platform in seven screens](DEMO.md): GitOps, a cited RAG answer, fine-tuned
+extraction, gateway limits, Grafana under load, and the network policies.
+
 ## Architecture
 
 ```mermaid

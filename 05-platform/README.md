@@ -35,6 +35,8 @@ The models stay on the host: Docker on macOS has no GPU, so pods call Ollama thr
 export PATH=/opt/homebrew/bin:$PATH            # brew tools are not on Claude's shell PATH
 brew install colima docker k3d kubectl helm gh # once
 bash 05-platform/scripts/up.sh                 # from zero to everything Synced/Healthy
+bash 05-platform/scripts/e2e.sh                # end-to-end check, 8 steps
+bash 05-platform/scripts/demo.sh               # screenshot-ready output per demo screen (DEMO.md)
 ```
 
 `scripts/up.sh` is idempotent (re-run it to repair a half-up cluster):

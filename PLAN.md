@@ -259,10 +259,11 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Root `README.md`: problem, architecture, results (benchmark, RAG eval, fine-tuning eval), how to run, design decisions & trade-offs, cost
 - ✅ README reviewed and pushed
 
-### Day 3 — Demo video (🟣 optional 1-2 h GPU for the live vLLM + LoRA part)
+### Day 3 — Demo (screenshots + text instead of a video; no GPU needed)
 - [x] Write a 3-5 min demo script (`DEMO.md`, with a real fine-tuning example: listing 5197727408)
-- [ ] Record: upload doc → cited answer → fine-tuned extraction → Grafana → rate limit 429
-- ✅ Demo video uploaded (YouTube unlisted / LinkedIn) and linked in README
+- [x] Switch to a screenshot walkthrough: `DEMO.md` (7 screens) + `05-platform/scripts/demo.sh` (clean terminal output per screen, no keys printed)
+- [ ] Capture: Argo CD tree → cited RAG answer → fine-tuned extraction → gateway 401/429 → Grafana under load → security probe (`docs/demo/*.png`)
+- ✅ Screenshots in `docs/demo/`, `DEMO.md` linked in README
 
 ### Day 4 — Polish
 - [x] Code cleanup, lint + tests in GitHub Actions, per-phase READMEs consistent (ruff + pytest for 01-04; new `platform.yml`: helm lint, kubeconform 26/26, shellcheck; README numbers aligned)
@@ -271,7 +272,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ CI green, release tagged
 
 ### Day 5 — LinkedIn & interview prep  🏁 Final milestone
-- [ ] LinkedIn post (problem, what you built, 2-3 numbers, link to repo + video)
+- [ ] LinkedIn post (problem, what you built, 2-3 numbers, link to repo + demo screenshots)
 - [ ] 3-4 CV bullet points with measured results
 - [ ] Final mock interview across all phases
 - ✅ Post published

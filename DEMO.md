@@ -1,86 +1,105 @@
-# Demo script (3-5 min)
+# Demo: the platform in seven screens
 
-Screen recording with voice-over. Prepare before recording: cluster up
-(`scripts/up.sh`), port-forwards open, browser tabs ready, terminal font large, the RAG
-corpus loaded. Run each command once beforehand so models are warm (no 10 s cold start
-on camera).
+A walkthrough with screenshots instead of a video. Each screen says what it shows and
+how to reproduce it. Everything ran on the 8 GB MacBook (k3d + Ollama); the fine-tuning
+results come from a free Kaggle T4.
+
+<!-- Capture checklist (remove when the images are in docs/demo/):
+  - cluster up (05-platform/scripts/up.sh), RAG corpus loaded, terminal font large
+  - bash 05-platform/scripts/demo.sh warm   before screens 3 and 5 (no cold start)
+  - no keys, passwords or email addresses on screen (Argo CD shows the commit author)
+  - one section at a time: the laptop swaps with the model and the cluster both busy
+-->
+
+## 1. Architecture: no data leaves the company
+
+See the diagram in the [root README](README.md#architecture). Teams and apps call one
+LiteLLM gateway with their own virtual key; the gateway and the RAG service run in
+Kubernetes; the models (Llama 3.2 3B and a local embedding model) run on the company's
+own hardware. Nothing is sent to an external API.
+
+## 2. GitOps: everything in the cluster comes from git
+
+![Argo CD: root app with four child apps, all Synced and Healthy](docs/demo/02-argocd-tree.png)
+
+Argo CD's app-of-apps: `root` owns the platform chart (`llm-platform`), the monitoring
+stack, the LiteLLM gateway and its database. A change is a commit; a manual change in the
+cluster is reverted (self-heal in ~2 s, measured). A fresh cluster goes from
+`k3d cluster delete` to all apps green with one script (`05-platform/scripts/up.sh`).
+
+## 3. RAG: answers with citations, numbers checked
+
+![RAG answer about NSW rent increases, citing the NSW tenancy agreement](docs/demo/03-rag.png)
 
 ```bash
-kubectl -n gateway    port-forward svc/litellm      14000:4000 &
-kubectl -n llm        port-forward svc/rag-service  18001:8001 &
-kubectl -n monitoring port-forward svc/kps-grafana  13000:80   &
-kubectl -n argocd     port-forward svc/argocd-server 8080:80  &
-KEY=...   # a team key: POST /key/generate (see 05-platform/gateway/smoke.sh)
+bash 05-platform/scripts/demo.sh rag
 ```
+
+The answer (60 days' written notice) cites the NSW standard tenancy agreement, page 7.
+Retrieval is hybrid (BM25 + vectors) with a jurisdiction filter: the main failure before
+was answering an NSW question from a Victoria guide. On the 54-question eval set, correct
+answers went from 87.5% to 93.8%. Every number in the answer is checked against the cited
+text; here "2010" (the Act's year) is flagged because the cited chunk does not contain it.
+The model call goes through the gateway on the RAG service's own key, so it is rate
+limited and shows up in the spend log.
+
+## 4. Fine-tuning: listings to structured data without inventing facts
+
+![Listing 5197727408: zero-shot vs 5 examples vs QLoRA, field by field](docs/demo/04-finetune.png)
+
+```bash
+bash 05-platform/scripts/demo.sh finetune
+```
+
+A real test listing: only the price is stated for this unit. The base model invents a
+city, bedrooms, size and pets; five retrieved examples still invent the city and "dogs";
+the QLoRA model (3,000 training listings, 94 minutes on a free T4) returns the price and
+`null` for everything else. Over the whole test set:
+
+![Hallucination and F1: zero-shot, few-shot, QLoRA](04-fine-tuning/results/plots/compare.png)
+
+Invented values in empty fields **45% → 24% → 1.4%**; all seven fields right in 88% of
+listings instead of 31%.
+
+## 5. Gateway: keys, rate limits, budgets
+
+![Gateway checks: 401 without a key, 200, 200, 429, 403, budget refused](docs/demo/05-gateway.png)
+
+```bash
+bash 05-platform/scripts/demo.sh gateway
+```
+
+No key → 401. A team key limited to 2 requests per minute → 200, 200, 429. A model
+outside the team's list → 403. A key whose budget is used up → refused. Spend is tracked
+per key and per team in Postgres. Swapping Ollama for vLLM is one route in the gateway's
+config, not a change in every service.
+
+## 6. Observability under load
+
+![Grafana "LLM platform" dashboard during a load test](docs/demo/06-grafana.png)
+
+```bash
+bash 05-platform/scripts/demo.sh load    # 4 users for ~3 min; Grafana: localhost:13000
+```
+
+With 4 concurrent users, throughput stays flat at ~24 tokens/s: Ollama serves one request
+at a time, so time-to-first-token grows with the queue. That is what the alert watches
+(TTFT p95 over 5 s for 3 minutes). The fix is batching: vLLM on a T4 reached 535 tokens/s
+at 64 users in the benchmark (`02-vllm-benchmark`).
+
+## 7. Security: the gateway is the only way to the model
+
+![A pod without a key is blocked from Ollama, rag-service, Qdrant and LiteLLM metrics](docs/demo/07-security.png)
+
+```bash
+bash 05-platform/scripts/demo.sh security
+```
+
+A pod with no key in another namespace tries to go around the gateway. Before the
+security review all four calls answered 200; NetworkPolicies (default deny plus an
+allow-list per app) now block them, while the internet still works. CI also runs
+gitleaks, trivy and pip-audit on every push (`.github/workflows/security.yml`).
 
 ---
 
-### 0:00 – 0:30 · The problem
-**Show:** root README, architecture diagram.
-**Say:** "Companies with sensitive data, like real-estate agencies with tenant records,
-can't send it to OpenAI. This is a private LLM platform: models, RAG and fine-tuning on
-Kubernetes, and nothing leaves the company network. It runs on an 8 GB laptop; the GPU
-work ran on free T4s, total spend zero."
-
-### 0:30 – 1:00 · GitOps
-**Show:** Argo CD UI, the app tree (root → llm-platform, monitoring, litellm, litellm-db).
-**Say:** "Everything in the cluster comes from git through Argo CD. If someone changes
-something by hand, it's reverted in seconds."
-**Do (optional):** `kubectl -n llm scale deploy/ollama-api --replicas=1` → watch it go back to 2.
-
-### 1:00 – 2:00 · RAG with citations
-**Show:** terminal.
-```bash
-curl -s localhost:18001/ask -H 'Content-Type: application/json' \
-  -d '{"question":"In New South Wales, how much notice is needed for a rent increase?"}' | jq
-```
-**Say:** "The answer cites its sources: document and page. Retrieval is hybrid (BM25 +
-vectors) with a jurisdiction filter; that fixed the main failure, answering an NSW question
-from a Victoria guide. Correct answers went from 87.5 to almost 94 percent on my eval set, and
-numbers in the answer are checked against the cited text."
-
-### 2:00 – 2:45 · Fine-tuned extraction
-**Show:** test listing `5197727408` ("Little Italy ... city lights twinkling on Bay",
-"Pets: Up to 100 pounds", a price range) next to three answers, from the saved results
-(`04-fine-tuning/results/*.json`; live only on a GPU day with vLLM + LoRA):
-```bash
-cd 04-fine-tuning && python3 -c "
-import json
-for f in ['base-vllm','base-rag-5shot-vllm','finetuned-llama3b-r16']:
-    r=[r for r in json.load(open(f'results/{f}.json'))['rows'] if r['id']=='5197727408'][0]
-    print(f'{f:24}', r['prediction'])"
-```
-Base: `San Francisco, CA`, 2 bedrooms, 1000 sq ft, cats and dogs, none of it in the text.
-5-shot: still San Francisco and "dogs". Fine-tuned: price 4700, everything else `null`.
-**Say:** "Second use case: turning free-text listings into structured data. The base model
-invented values in 45% of empty fields; showing it five similar examples halved that and
-then stopped improving. QLoRA fine-tuning on 3,000 listings, 94 minutes on a free T4,
-brought it to 1.4%, with all seven fields right in 88% of listings instead of 31%."
-
-### 2:45 – 3:30 · Gateway: keys, limits, budgets
-**Show:** terminal: no key → 401; a key with 2 requests/minute → 200, 200, 429.
-```bash
-bash 05-platform/gateway/smoke.sh
-```
-**Say:** "Every team and service gets its own virtual key with model access, rate limits
-and a budget. The RAG service itself calls the model through the gateway, so its spend
-shows up too. Swapping Ollama for vLLM is a config change here, not in every service."
-
-### 3:30 – 4:30 · Observability under load
-**Show:** Grafana "LLM platform" dashboard while `01-ollama-api/scripts/load_test.py` runs
-with 4 users; then Alertmanager.
-**Say:** "Under 4 users, throughput stays flat at ~24 tokens/s because Ollama serves one
-request at a time, so time-to-first-token climbs. That's what the alert watches: TTFT p95
-over 5 seconds. The fix is batching: vLLM on a T4 did 535 tokens/s at 64 users in my
-benchmark, and AWQ quantization fit 71 instead of 44 long requests in memory."
-
-### 4:30 – 5:00 · Wrap-up
-**Show:** README results table.
-**Say:** "Measured numbers for every phase are in the repo with raw data. Next steps:
-vLLM on a GPU node in the cluster, autoscaling on queue depth, guardrails, and log
-aggregation."
-
----
-
-Checklist after recording: unlisted YouTube upload → link in README; no keys visible on
-screen (regenerate any that were).
+Raw results behind every number: the `results/` folder of each phase.
