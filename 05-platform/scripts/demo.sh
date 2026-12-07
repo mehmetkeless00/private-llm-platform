@@ -6,6 +6,7 @@
 #   bash 05-platform/scripts/demo.sh finetune    listing 5197727408: base vs 5-shot vs QLoRA
 #   bash 05-platform/scripts/demo.sh gateway     401 -> 200 -> 429 -> 403 -> budget (smoke.sh)
 #   bash 05-platform/scripts/demo.sh load        4 users for ~3 min: watch Grafana meanwhile
+#                                                (REQUESTS=16 for a shorter run)
 #   bash 05-platform/scripts/demo.sh security    a pod without a key tries to go around the gateway
 #
 # Opens its own port-forwards and closes them on exit. Prints no keys.
@@ -106,7 +107,7 @@ load() {
   saved=$(mktemp -d); cp "$csv"/load_test*.csv "$saved"/   # the script appends to these
   API_KEY=$(kubectl -n llm get secret ollama-api-keys -o jsonpath='{.data.API_KEYS}' | base64 -d | cut -d, -f1) \
     "$ROOT/01-ollama-api/.venv/bin/python" "$ROOT/01-ollama-api/scripts/load_test.py" \
-    --base-url http://127.0.0.1:18000 --concurrency 4 --requests 40 --label demo || true
+    --base-url http://127.0.0.1:18000 --concurrency "${CONCURRENCY:-4}" --requests "${REQUESTS:-40}" --label demo || true
   cp "$saved"/load_test*.csv "$csv"/; rm -r "$saved"         # keep the measured results as they were
 }
 
@@ -132,5 +133,5 @@ security() {
 
 case "${1:-}" in
   warm|rag|finetune|gateway|load|security) "$1" ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

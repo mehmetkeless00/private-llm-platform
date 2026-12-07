@@ -262,7 +262,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 ### Day 3 — Demo (screenshots + text instead of a video; no GPU needed)
 - [x] Write a 3-5 min demo script (`DEMO.md`, with a real fine-tuning example: listing 5197727408)
 - [x] Switch to a screenshot walkthrough: `DEMO.md` (7 screens) + `05-platform/scripts/demo.sh` (clean terminal output per screen, no keys printed)
-- [x] Capture: Argo CD tree → cited RAG answer → fine-tuned extraction → gateway 401/429 → security probe (`docs/demo/*.png`); Grafana under load uses the Week 5 plot (a re-run failed 26/40 on the 8 GB laptop, see `DEMO.md`)
+- [x] Capture: Argo CD tree → cited RAG answer → fine-tuned extraction → gateway 401/429 → Grafana under load → security probe (`docs/demo/*.png`; the load run is short on the 8 GB laptop, Week 5 plot alongside, see `DEMO.md`)
 - ✅ Screenshots in `docs/demo/`, `DEMO.md` linked in README
 
 ### Day 4 — Polish

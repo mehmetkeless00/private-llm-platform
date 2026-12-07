@@ -69,20 +69,25 @@ config, not a change in every service.
 
 ## 6. Observability under load
 
+![Grafana "LLM platform" dashboard during a 4-user load test](docs/demo/06-grafana.png)
+
+```bash
+REQUESTS=16 bash 05-platform/scripts/demo.sh load    # Grafana: localhost:13000
+```
+
+Four concurrent users against ollama-api in the cluster. Per-request decode speed stays at
+~20 tokens/s, but Ollama serves one request at a time, so the others queue:
+time-to-first-token p95 is 19 s and p50 climbs from 7.5 s to 13 s as the queue builds. That
+is what the alert watches (TTFT p95 over 5 s for 3 minutes). The fix is batching: vLLM on
+a T4 reached 535 tokens/s at 64 users in the benchmark (`02-vllm-benchmark`).
+
+This run is short (16 requests) and 4 of them failed: with the gateway and its database now
+in the cluster too, the model and the cluster no longer fit in 8 GB together. macOS
+swapped, the VM stalled, and the ollama-api pods briefly failed their readiness probes (a
+40-request run failed 26). The clean measurement is from Week 5, 6 minutes, no errors,
+with the alert firing:
+
 ![Requests/s, time to first token, tokens/s and generations in flight under 4 users](05-platform/results/load-c4.png)
-
-Measured in Week 5: 4 concurrent users for 6 minutes against ollama-api in the cluster,
-plotted from the same Prometheus queries as the Grafana "LLM platform" dashboard
-(`05-platform/scripts/plot_load.py`). Throughput stays flat at ~24 tokens/s: Ollama serves
-one request at a time, so time-to-first-token grows with the queue. That is what the alert
-watches (TTFT p95 over 5 s for 3 minutes; it fired). The fix is batching: vLLM on a T4
-reached 535 tokens/s at 64 users in the benchmark (`02-vllm-benchmark`).
-
-A re-run for this demo (`bash 05-platform/scripts/demo.sh load`) failed 26 of 40 requests:
-with the cluster now running the gateway and its database too, the model and the cluster
-no longer fit in 8 GB together. macOS swapped, the VM stalled, and liveness probes restarted
-the ollama-api pods mid-request. The same lesson as the end-to-end test: in production the
-model server gets its own machine.
 
 ## 7. Security: the gateway is the only way to the model
 
