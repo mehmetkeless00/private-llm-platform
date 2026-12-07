@@ -9,7 +9,9 @@
 #   bash 05-platform/scripts/demo.sh security    a pod without a key tries to go around the gateway
 #
 # Opens its own port-forwards and closes them on exit. Prints no keys.
-# 8 GB laptop: run one section at a time; `warm` first, so no section waits on a cold model.
+# 8 GB laptop: run one section at a time. `rag` opens its port-forward FIRST and then loads
+# the models (no separate `warm` needed): loading them makes macOS swap, the VM stalls, and a new
+# port-forward (it needs the API server) fails until the VM recovers.
 set -euo pipefail
 export PATH=/opt/homebrew/bin:$PATH
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,7 +23,7 @@ cleanup() { [[ ${#pids[@]} -gt 0 ]] && kill "${pids[@]}" 2>/dev/null || true; }
 trap cleanup EXIT
 forward() {  # forward <namespace> <service> <local:remote>; waits until the port answers
   kubectl -n "$1" port-forward "svc/$2" "$3" >/dev/null 2>&1 & pids+=($!)
-  for _ in $(seq 20); do curl -s -o /dev/null "localhost:${3%%:*}" && return; sleep 0.5; done
+  for _ in $(seq 40); do curl -s -o /dev/null "localhost:${3%%:*}" && return; sleep 0.5; done
   echo "port-forward to $1/$2 did not come up" >&2; exit 1
 }
 title() { printf '\n\033[1m== %s\033[0m\n\n' "$1"; }
@@ -36,6 +38,7 @@ warm() {
 
 rag() {
   forward llm rag-service 18001:8001
+  warm >/dev/null
   title "RAG: a question about NSW tenancy law"
   echo "Q: $QUESTION"
   local body start end
@@ -43,12 +46,13 @@ rag() {
   start=$(date +%s)
   # answer, then each retrieved chunk: [n] document p.page, marked when the answer cites it
   curl -s localhost:18001/ask -H 'Content-Type: application/json' -d "$body" | jq -r '
+    if .answer == null then "ERROR: \(.detail // .)\n" | halt_error(1) else . end |
     "A: \(.answer)\n",
     "Sources (retrieved top 4, * = cited in the answer):",
     (.sources[] | "  \(if .cited then "*" else " " end) [\(.n)] \(.doc_id)  p.\(.page)"),
     (if (.unverified_numbers | length) > 0
      then "\nNumbers in the answer not found in the cited text: \(.unverified_numbers | join(", "))"
-     else "\nEvery number in the answer appears in the cited text." end)'
+     else "\nEvery number in the answer appears in the cited text." end)' | fold -s -w 92
   end=$(date +%s)
   echo "($((end - start)) s, llama3.2:3b on the laptop via the LiteLLM gateway)"
 }
@@ -123,10 +127,10 @@ security() {
       probe "LiteLLM /metrics (spend, key aliases)" http://litellm.gateway.svc.cluster.local:4000/metrics
       probe "the internet"                          https://example.com'
   echo
-  echo "  Only the gateway, with a key, reaches the model (NetworkPolicies, 05-platform/README.md)."
+  echo "  Only the gateway, with a key, reaches the model (NetworkPolicies)."
 }
 
 case "${1:-}" in
   warm|rag|finetune|gateway|load|security) "$1" ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

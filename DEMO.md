@@ -4,13 +4,6 @@ A walkthrough with screenshots instead of a video. Each screen says what it show
 how to reproduce it. Everything ran on the 8 GB MacBook (k3d + Ollama); the fine-tuning
 results come from a free Kaggle T4.
 
-<!-- Capture checklist (remove when the images are in docs/demo/):
-  - cluster up (05-platform/scripts/up.sh), RAG corpus loaded, terminal font large
-  - bash 05-platform/scripts/demo.sh warm   before screens 3 and 5 (no cold start)
-  - no keys, passwords or email addresses on screen (Argo CD shows the commit author)
-  - one section at a time: the laptop swaps with the model and the cluster both busy
--->
-
 ## 1. Architecture: no data leaves the company
 
 See the diagram in the [root README](README.md#architecture). Teams and apps call one
@@ -76,16 +69,20 @@ config, not a change in every service.
 
 ## 6. Observability under load
 
-![Grafana "LLM platform" dashboard during a load test](docs/demo/06-grafana.png)
+![Requests/s, time to first token, tokens/s and generations in flight under 4 users](05-platform/results/load-c4.png)
 
-```bash
-bash 05-platform/scripts/demo.sh load    # 4 users for ~3 min; Grafana: localhost:13000
-```
+Measured in Week 5: 4 concurrent users for 6 minutes against ollama-api in the cluster,
+plotted from the same Prometheus queries as the Grafana "LLM platform" dashboard
+(`05-platform/scripts/plot_load.py`). Throughput stays flat at ~24 tokens/s: Ollama serves
+one request at a time, so time-to-first-token grows with the queue. That is what the alert
+watches (TTFT p95 over 5 s for 3 minutes; it fired). The fix is batching: vLLM on a T4
+reached 535 tokens/s at 64 users in the benchmark (`02-vllm-benchmark`).
 
-With 4 concurrent users, throughput stays flat at ~24 tokens/s: Ollama serves one request
-at a time, so time-to-first-token grows with the queue. That is what the alert watches
-(TTFT p95 over 5 s for 3 minutes). The fix is batching: vLLM on a T4 reached 535 tokens/s
-at 64 users in the benchmark (`02-vllm-benchmark`).
+A re-run for this demo (`bash 05-platform/scripts/demo.sh load`) failed 26 of 40 requests:
+with the cluster now running the gateway and its database too, the model and the cluster
+no longer fit in 8 GB together. macOS swapped, the VM stalled, and liveness probes restarted
+the ollama-api pods mid-request. The same lesson as the end-to-end test: in production the
+model server gets its own machine.
 
 ## 7. Security: the gateway is the only way to the model
 
