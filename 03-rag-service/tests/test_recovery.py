@@ -138,3 +138,21 @@ def test_collection_selection_is_fail_closed(monkeypatch):
             private_collection()
     monkeypatch.setenv("RAG_COLLECTION", "recovery_" + "d" * 32)
     assert private_collection().startswith("recovery_")
+
+
+def test_recovery_failure_metrics_only_on_apply(tmp_path):
+    d = tmp_path / "private_document"
+    metrics = tmp_path / "collector"
+    metrics.mkdir()
+    args = ["restore", "qdrant", str(d), "--metrics-dir", str(metrics)]
+    with pytest.raises(ValueError):
+        ops.main(args)
+    assert not list(metrics.iterdir())
+    with pytest.raises(ValueError):
+        ops.main([*args, "--apply"])
+    text = next(metrics.glob("*.prom")).read_text()
+    assert (
+        'platform_recovery_last_failure_timestamp_seconds{backend="qdrant",operation="restore"}'
+        in text
+    )
+    assert "private_document" not in text and str(tmp_path) not in text

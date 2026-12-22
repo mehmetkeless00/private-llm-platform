@@ -53,6 +53,27 @@ def main():
         if key.endswith(".json")
     ]
     assert dashboards and all(d["panels"] for d in dashboards)
+    rules = [
+        rule
+        for obj in objects
+        if obj["kind"] == "PrometheusRule"
+        for group in obj["spec"]["groups"]
+        for rule in group["rules"]
+    ]
+    assert {"PlatformRecoveryFailed", "PlatformStorageHigh", "RagIngestionBackendErrors"} <= {
+        r.get("alert") for r in rules
+    }
+    dashboard = next(d for d in dashboards if d["uid"] == "rag-operations")
+    assert len({p["id"] for p in dashboard["panels"]}) == 10
+    for panel in dashboard["panels"]:
+        expr = panel["targets"][0]["expr"]
+        assert not re.search("tenant_id|owner_id|doc_id|username|credential", expr)
+    off = subprocess.check_output(helm + ["--set", "monitoring.enabled=false"])
+    assert b"rag-operations.json" not in off and b"kind: PrometheusRule" not in off
+    muted = subprocess.check_output(helm + ["--set", "monitoring.alerts.enabled=false"])
+    assert (
+        b"record: platform:pvc_usage_ratio" in muted and b"alert: PlatformStorageHigh" not in muted
+    )
     compose = subprocess.check_output(
         ["docker", "compose", "--env-file", "/dev/null", "config", "--format", "json"],
         cwd=ROOT / "03-rag-service",

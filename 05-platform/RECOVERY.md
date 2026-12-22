@@ -95,3 +95,18 @@ TEST_LOCAL_POSTGRES=1 python -m pytest -q tests/test_recovery.py --qdrant-docker
 The test owns an ephemeral Docker network, container and new anonymous volume.
 PostgreSQL runs in a unique temporary directory with TCP disabled and its own
 Unix socket. Only test-owned resources are disposed of on exit.
+
+## Metrics
+
+For opted-in runs add `--metrics-dir /path/to/textfile-collector` to an applied
+backup or restore. Use an existing, dedicated node exporter textfile directory
+on the same host. Configure its collector to read that directory and ensure the
+exporter can read the private files (for example via the same service account).
+Each backend, operation and outcome has a fixed collector file updated atomically.
+No archive paths, credentials or document labels are exported. Verify the exporter
+target is scraped and check `platform_recovery_last_success_timestamp_seconds`
+and `platform_recovery_last_failure_timestamp_seconds`. A recent failure remains
+visible even after a successful retry. Dry runs and validation-only commands do
+not emit events. A crash before recording or an unavailable exporter can leave
+stale or missing data. The chart does not mount a laptop directory into the
+cluster. Without this optional collector the recovery panels have no data.

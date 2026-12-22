@@ -28,7 +28,13 @@ from app.documents import DocumentTooLarge, InvalidDocument, UnsupportedDocument
 from app.embeddings import Embedder
 from app.ingest import ingest
 from app.llm_backend import make_client
-from app.metrics import HTTP_LATENCY, HTTP_REQUESTS, RAG_RETRIEVED_CHUNKS, RAG_STAGE_SECONDS
+from app.metrics import (
+    HTTP_LATENCY,
+    HTTP_REQUESTS,
+    INGEST_FAILURES,
+    RAG_RETRIEVED_CHUNKS,
+    RAG_STAGE_SECONDS,
+)
 from app.retrieval import RetrievalConfig, Retriever
 from app.store import ChunkStore, WriteIncomplete
 
@@ -161,7 +167,15 @@ def create_app(
         response = await call_next(request)
         # route template ("/documents/{doc_id}"), not the raw path: bounded label values
         route = getattr(request.scope.get("route"), "path", "unmatched")
-        HTTP_REQUESTS.labels(request.method, route, str(response.status_code)).inc()
+        method = (
+            request.method
+            if request.method in {"GET", "POST", "DELETE", "PUT", "PATCH", "HEAD", "OPTIONS"}
+            else "OTHER"
+        )
+        HTTP_REQUESTS.labels(method, route, str(response.status_code)).inc()
+        if route == "/documents" and method == "POST" and response.status_code >= 400:
+            reason = "backend" if response.status_code >= 500 else "rejected"
+            INGEST_FAILURES.labels(reason).inc()
         HTTP_LATENCY.labels(route).observe(time.perf_counter() - start)
         return response
 

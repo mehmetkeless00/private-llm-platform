@@ -30,7 +30,12 @@ async def log_requests(request: Request, call_next):
     # Route template ("/v1/chat/completions"), not the raw URL: random 404 paths must not
     # create new time series (label cardinality explosion).
     route = getattr(request.scope.get("route"), "path", "unmatched")
-    HTTP_REQUESTS.labels(request.method, route, str(response.status_code)).inc()
+    method = (
+        request.method
+        if request.method in {"GET", "POST", "DELETE", "PUT", "PATCH", "HEAD", "OPTIONS"}
+        else "OTHER"
+    )
+    HTTP_REQUESTS.labels(method, route, str(response.status_code)).inc()
     HTTP_LATENCY.labels(route).observe(duration)
     log_event(
         "request",

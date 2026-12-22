@@ -13,6 +13,7 @@ from collections import Counter
 from pathlib import Path
 
 import httpx
+from prometheus_client import CollectorRegistry, Gauge, write_to_textfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -305,6 +306,27 @@ def execute(args):
     print("archive created", checked(directory)["bytes"], "bytes")
 
 
+def record_result(args, success):
+    if not args.metrics_dir or not args.apply or args.action not in ("backup", "restore"):
+        return
+    event = "success" if success else "failure"
+    metric = f"platform_recovery_last_{event}_timestamp_seconds"
+    filename = f"platform-{args.kind}-{args.action}-{event}.prom"
+    path = args.metrics_dir / filename
+    registry = CollectorRegistry()
+    Gauge(
+        metric, "Last recovery operation by outcome.", ["backend", "operation"], registry=registry
+    ).labels(args.kind, args.action).set_to_current_time()
+    try:
+        if path.is_symlink() or (
+            path.exists() and not path.read_bytes().startswith(f"# HELP {metric} ".encode())
+        ):
+            raise ValueError("unmanaged metrics path")
+        write_to_textfile(str(path), registry)
+    except (OSError, ValueError):
+        print("Could not publish recovery metric", file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["backup", "restore", "verify", "retention"])
@@ -314,6 +336,9 @@ def main(argv=None):
     parser.add_argument("--collection", default="rag_private_v1")
     parser.add_argument("--keep", type=int, default=3)
     parser.add_argument("--days", type=int, default=14)
+    parser.add_argument(
+        "--metrics-dir", type=Path, help="optional node exporter textfile directory"
+    )
     parser.add_argument("--compact", action="store_true")
     opt = parser.add_mutually_exclusive_group()
     opt.add_argument("--apply", action="store_true")
@@ -321,7 +346,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if (args.action == "retention") != (args.kind == "all"):
         parser.error("use retention all, or specify a backend for other actions")
-    return execute(args)
+    try:
+        outcome = execute(args)
+    except Exception:
+        record_result(args, False)
+        raise
+    record_result(args, True)
+    return outcome
 
 
 if __name__ == "__main__":

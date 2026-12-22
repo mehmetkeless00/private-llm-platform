@@ -559,3 +559,14 @@ details, so replay rejects those runs and leaves historical files intact.
   inference fixed it while the out-of-document question was still refused.
 
 For private collection backups and verified restore see the [recovery runbook](../05-platform/RECOVERY.md).
+
+### Operational metrics
+
+`/metrics` exposes `rag_grounding_checks_total` by fixed verdict,
+`rag_invalid_citations_total`, `rag_unsupported_claims_total`,
+`rag_conflicting_claims_total`, `rag_grounding_duration_seconds` and
+`rag_ingestion_failures_total` by rejected/backend response. An unsupported
+claim has zero supporting links. A claim may trigger multiple counters.
+The retrieval stage remains in `rag_stage_duration_seconds`. Validation time is
+included in the generation stage, so do not add it twice. Restrict metrics to
+the monitoring network. See [platform monitoring](../05-platform/README.md#day-4-monitoring).

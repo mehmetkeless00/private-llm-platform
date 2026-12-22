@@ -239,6 +239,22 @@ one Alertmanager, Prometheus retention 2 days / 1 GB. Grafana's admin password i
 Secret from `scripts/bootstrap-secrets.sh`.
 
 The app chart adds (`templates/monitoring.yaml`):
+
+- **RAG quality and recovery** is an additional ten-panel dashboard. It shows
+  grounding status, invalid tags, unsupported and conflicting claims, grounding
+  and retrieval p95, failed uploads, PVC utilization and optional recovery events.
+  The generation timer includes validation. These are heuristic counters. Human
+  accuracy is measured separately. No per-owner or per-document labels are used.
+- **Storage** uses kubelet volume statistics for Qdrant and the gateway database.
+  `PlatformStorageHigh` fires above 80% for 10 minutes. The recording rule remains
+  available with alerts muted. Local-path drivers may omit the series or report
+  the underlying filesystem. The missing-series alert fires after 30 minutes.
+  Check allocation and physical free space before acting.
+- **Operations** alerts on repeated upload 5xx responses and on recovery failures
+  recorded within the past hour. See [collector setup](RECOVERY.md#metrics).
+  Dashboard and alert templates are shipped as source. The historical deployment
+  image tag predates the new service metrics.
+
 - **ServiceMonitors** for ollama-api (2 pods) and rag-service: all targets `up`.
 - **rag-service `/metrics`** (new): HTTP metrics + `rag_stage_duration_seconds{stage}`,
   which splits `/ask` into retrieval (embed + search) and generation (LLM).

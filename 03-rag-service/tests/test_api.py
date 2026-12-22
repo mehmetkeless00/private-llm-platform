@@ -172,3 +172,37 @@ def test_metrics_time_both_ask_stages(client, chat):
     assert 'rag_stage_duration_seconds_count{stage="generation"}' in text
     # route template, not the raw path, as label value
     assert 'http_requests_total{method="POST",route="/ask",status="200"}' in text
+
+
+def test_grounding_metrics_are_bounded_and_private(client, chat):
+    from prometheus_client import REGISTRY
+
+    def samples():
+        return [
+            REGISTRY.get_sample_value(name, labels) or 0
+            for name, labels in [
+                ("rag_grounding_checks_total", {"status": "needs_review"}),
+                ("rag_invalid_citations_total", {}),
+                ("rag_unsupported_claims_total", {}),
+                ("rag_conflicting_claims_total", {}),
+                ("rag_grounding_duration_seconds_count", {}),
+                ("rag_ingestion_failures_total", {"reason": "rejected"}),
+                ("rag_stage_duration_seconds_count", {"stage": "retrieval"}),
+            ]
+        ]
+
+    before = samples()
+    client.request("PRIVATEALIAS", "/live")
+    assert upload(client, "hidden_file.pdf", b"invalid").status_code == 422
+    assert upload(client, "other_private.txt", b"Rent is 500. ConfidentialText.").status_code == 201
+    chat.post(CHAT_URL).respond(200, json={"message": {"content": "Rent is 900 [1][8]."}})
+    assert client.post("/ask", json={"question": "ConfidentialQuestion rent?"}).status_code == 200
+    assert samples() == [v + 1 for v in before]
+    text = client.get("/metrics").text
+    for marker in ("PRIVATEALIAS", "other_private", "Confidential", "test-key", "hidden_file"):
+        assert marker not in text
+
+
+def test_custom_method_is_not_a_metric_label(client):
+    client.request("PRIVATEALIAS", "/live")
+    assert "PRIVATEALIAS" not in client.get("/metrics").text

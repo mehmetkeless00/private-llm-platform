@@ -97,6 +97,7 @@ monitoring:
   alerts:
     enabled: true
     ttftP95Seconds: 5         # time-to-first-token p95 above this -> warning
+    storageRatio: 0.80
     errorRatio: 0.05          # >5% 5xx -> warning
     for: 3m                   # condition must hold this long before the alert fires
 

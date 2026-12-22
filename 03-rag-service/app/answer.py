@@ -6,6 +6,7 @@ import httpx
 
 from app.grounding import REFUSAL, references, validate
 from app.llm_backend import LLM_API, OLLAMA_URL, make_client  # noqa: F401 (scripts import OLLAMA_URL)
+from app.metrics import GROUNDING_SECONDS, observe_grounding
 
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "llama3.2:3b")
 NUM_CTX = 4096  # room for ~5 chunks of ~260 tokens + instructions + answer
@@ -67,7 +68,9 @@ def answer(
     question: str, hits: list[dict], client: httpx.Client | None = None, api: str = LLM_API
 ) -> dict:
     text = generate(build_messages(question, hits), client, api) if hits else REFUSAL
-    report = validate(text, [h["text"] for h in hits])
+    with GROUNDING_SECONDS.time():
+        report = validate(text, [h["text"] for h in hits])
+    observe_grounding(report)
     used = cited_numbers(text, len(hits))
     sources = [
         {
