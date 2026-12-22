@@ -446,7 +446,12 @@ A zero denominator yields JSON `null`. A repeated tag counts once per claim.
 A supported link still counts when another source conflicts. These ratios describe
 the validator's decisions. Human judgments of individual links are unavailable.
 
-### Model-free comparison
+### Model-free comparison and the Phase 2 baseline
+
+The commands below run the working tree. The two original split names are preserved
+for historical comparisons. **All 60 cases are development data as of Phase 2.2.**
+This includes g53 and g58, now regression tests. For the separate blinded evaluation
+see the [local review guide in Turkish](data/review/README.md).
 
 From this module with the existing environment activated, run
 
@@ -458,7 +463,7 @@ python scripts/grounding_eval.py --split additional
 
 The [Phase 2 snapshot](results/grounding_phase2.json) records the case file digest and all three comparisons.
 Both methods see the same saved questions, answers and ordered sources. A positive
-prediction means a numeric warning at `4b39ee6` or a current `needs_review` decision.
+prediction means a numeric warning at `4b39ee6` or a Phase 2 `needs_review` decision.
 The scope of the warning expanded. **All 60 expectations are AI-generated.** The first
 40 informed implementation. The additional 20 were written after the rules and evaluated
 separately. Both are synthetic and share the author's assumptions.
@@ -466,11 +471,11 @@ separately. Both are synthetic and share the author's assumptions.
 | Set | Detector | TP | FP | FN | TN | Precision | Recall | F1 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | Development (40) | Legacy | 2 | 1 | 20 | 17 | 66.67% | 9.09% | 16.00% |
-| Development (40) | Current | 22 | 4 | 0 | 14 | 84.62% | 100% | 91.67% |
+| Development (40) | Phase 2 | 22 | 4 | 0 | 14 | 84.62% | 100% | 91.67% |
 | Additional (20) | Legacy | 0 | 1 | 11 | 8 | 0% | 0% | 0% |
-| Additional (20) | Current | 9 | 2 | 2 | 7 | 81.82% | 81.82% | 81.82% |
+| Additional (20) | Phase 2 | 9 | 2 | 2 | 7 | 81.82% | 81.82% | 81.82% |
 | All (60) | Legacy | 2 | 2 | 31 | 25 | 50.00% | 6.06% | 10.81% |
-| All (60) | Current | 31 | 6 | 2 | 21 | 83.78% | 93.94% | 88.57% |
+| All (60) | Phase 2 | 31 | 6 | 2 | 21 | 83.78% | 93.94% | 88.57% |
 
 Across these deliberately mixed examples, citation precision was 35/70, recall
 34/68 and coverage 63/68. Legacy code had no claim-link metrics. Cases g53 and g58
@@ -478,7 +483,45 @@ slipped through by dropping a restriction and changing permission into obligatio
 Cases g15–g18, g41 and g45 triggered false alarms. These figures measure a warning
 detector on constructed cases. They cannot estimate live model quality.
 
-### Human review
+### Phase 2.2 development comparison
+
+The [new snapshot](results/grounding_phase2_2.json) uses the same input digest as
+[Phase 2](results/grounding_phase2.json) at `e2f3ee6`. The development set retains
+its original AI labels including disputed cases. Both comparisons use a warning as
+the positive class.
+
+| Detector on all 60 | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Phase 2 | 31 | 6 | 2 | 21 | 83.78% | 93.94% | 88.57% |
+| Phase 2.2 | 33 | 5 | 0 | 22 | 86.84% | 100% | 92.96% |
+
+The rules now flag g53 and g58. Duration conversion and a leading affirmation
+resolve g16 and g17. The new warning on g07 counts as a false positive because its
+synthetic label accepts omission of a residents-only restriction. g15, g18, g41 and
+g45 still trigger false alarms. Under the stricter checks, supported links fell to
+34/70 and supported claims to 33/68. Coverage remains 63/68. These counts describe
+decisions on deliberately mixed development inputs. They cannot measure accuracy
+on unseen model answers.
+
+The English rules distinguish permission, obligation and recommendation. They retain
+selected temporal and conditional qualifiers, negation positions and inclusive or
+strict bounds. Exact duration conversion uses minutes through weeks, separately
+months and years. The parser handles number words zero to twelve for durations and
+a narrow two-subject pattern with “respectively”. It does not infer exchange rates,
+variable month lengths, business calendars or general legal equivalence. Ambiguous
+dates, exceptions spanning sentences, nested negation and long paraphrases remain hard.
+
+### Independent human review
+
+Run `python scripts/human_review.py review r1` from this module with its environment
+activated. The [review protocol](data/review/README.md) describes the five dimensions,
+resuming and exporting results. `data/review/cases.jsonl` has 50 new AI-authored
+questions and candidate answers on distinct public pages, plus a separate historical
+sample of 20 real saved answers. No human labels are bundled. The latter sample tests
+page-level support only. Original ordered chunks were unavailable. Keep both cohorts
+out of development, model prompts, tuning and regression fixtures.
+
+### Optional re-review of the synthetic development set
 
 ```bash
 mkdir -p outputs

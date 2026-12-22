@@ -37,12 +37,53 @@ STOP = set(
     " should has have do does within according from this that as and or".split()
 )
 NEGATIVE = {"no", "not", "never", "cannot", "prohibited", "forbidden", "without"}
-SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+|\s+(?:but|whereas|while)\s+")
+SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+|\s+whereas\s+")
 COORD = re.compile(r",\s+|\s+and\s+")
 QUALIFIERS = re.compile(
-    r"\b(?:only|except|unless|if|subject to|up to|at (?:least|most)|more than|less than|"
-    r"maximum|minimum|provided that|excluding|until|before|after|respectively)\b"
+    r"\b(?:only|except|unless|if|subject to|more than|less than|maximum|minimum|provided that|"
+    r"excluding|until|before|after|respectively|for|from|during|since|when|while|within|"
+    r"starting|ending|between|prior to|as of|by|on|in|under|over|through|outside)\b"
 )
+MODAL = re.compile(r"\b(?:can|must|should|will)\b")
+CONDITION = re.compile(
+    r"\b(?:if|unless|when|except|provided that|subject to|while|between|but)\b", re.I
+)
+NUMBER_WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+DURATION_WORD = re.compile(
+    rf"\b({'|'.join(NUMBER_WORDS)}) (?=(?:minutes?|hours?|days?|weeks?|months?|years?)\b)"
+)
+PAIR = re.compile(
+    r"([A-Z]\w*) and ([A-Z]\w*) (pay|owe|receive|cost) ([^,]+?) and (.+?),? respectively[.!?]?"
+)
+SCALE = {"": 1, "thousand": 1000, "million": 1000000, "billion": 1000000000}
+DURATION = {
+    "minute": ("minute", 1),
+    "hour": ("minute", 60),
+    "day": ("minute", 1440),
+    "week": ("minute", 10080),
+    "year": ("month", 12),
+}
+
+
+def normalize(text: str) -> str:
+    text = SOURCE_LABEL.sub(" ", REFERENCE.sub(" ", text)).lower().replace("’", "'")
+    text = text.replace("can't", "cannot").replace("n't", " not")
+    text = re.sub(r"\bcannot\b", "can not", text)
+    text = re.sub(r"\bmay\b(?!\s+\d)", "can", text)
+    text = re.sub(r"^\s*yes,\s+", "", text)
+    text = re.sub(r"\b(?:(?:is|are) required|has|have) to\b", "must", text)
+    for symbol, bound in (
+        ("<=", "maximum"),
+        (">=", "minimum"),
+        ("≤", "maximum"),
+        ("≥", "minimum"),
+        ("<", "less than"),
+        (">", "more than"),
+    ):
+        text = text.replace(symbol, f" {bound} ")
+    text = re.sub(r"\b(?:at most|up to|no more than|not more than)\b", "maximum", text)
+    text = re.sub(r"\b(?:at least|no less than|not less than)\b", "minimum", text)
+    return DURATION_WORD.sub(lambda m: str(NUMBER_WORDS.index(m[1])), text)
 
 
 def references(text: str, count: int) -> tuple[list[int], list[str]]:
@@ -65,7 +106,8 @@ def split_claims(text: str) -> list[str]:
     text = re.sub(r"([.!?])[ \t]+((?:\[\d+\][ \t]*)+)(?=$|[.!?]|[A-Z])", r" \2\1 ", text)
     claims = []
     for sentence in SPLIT.split(text.strip()):
-        parts = COORD.split(sentence)
+        # Keep conditions attached to the statements they restrict.
+        parts = [sentence] if CONDITION.search(sentence) else COORD.split(sentence)
         if len(parts) > 1 and all(
             NUMBER.search(plain)
             or ("[" in p and any(term not in STOP for term in re.findall(r"\w+", plain.lower())))
@@ -87,13 +129,14 @@ def split_claims(text: str) -> list[str]:
 class Fact:
     terms: frozenset[str]
     order: tuple[str, ...]
-    negative: bool
+    negations: tuple[int, ...]
+    modality: tuple[str, ...]
     qualifiers: tuple[str, ...]
     amounts: tuple[tuple[str, str, str, str], ...]
 
 
 def fact(text: str) -> Fact:
-    text = SOURCE_LABEL.sub(" ", REFERENCE.sub(" ", text)).lower().replace("n't", " not")
+    text = normalize(text)
     amounts = []
     for m in QUANTITY.finditer(text):
         unit = (m["unit"] or "").rstrip("s") if m["unit"] != "usd" else "usd"
@@ -104,34 +147,61 @@ def fact(text: str) -> Fact:
         value = m["value"].rstrip(",").replace(",", "")
         amounts.append((value, unit, m["scale"] or "", m["period"] or ""))
     words = re.findall(r"[^\W\d_]+", QUANTITY.sub(" ", text))
-    ordered = tuple(w for w in words if w not in STOP and w not in NEGATIVE)
+    content = [w for w in words if w not in STOP]
+    ordered = tuple(w for w in content if w not in NEGATIVE)
     return Fact(
         frozenset(ordered),
         ordered,
-        bool(set(words) & NEGATIVE),
+        tuple(i for i, word in enumerate(content) if word in NEGATIVE),
+        tuple(MODAL.findall(text)),
         tuple(QUALIFIERS.findall(text)),
         tuple(amounts),
     )
 
 
+def canonical(amount):
+    value, unit, scale, period = amount
+    # Avoid rounding unusually long numbers in the decimal context.
+    if len(value) > 18:
+        return amount
+    base, factor = DURATION.get(unit, (unit, 1))
+    return Decimal(value) * (factor * SCALE[scale]), base, period
+
+
 def matches(a, b):
-    return Decimal(a[0]) == Decimal(b[0]) and a[1:] == b[1:]
+    return canonical(a) == canonical(b)
+
+
+def source_facts(text: str) -> list[Fact]:
+    facts = []
+    for sentence in split_claims(text):
+        facts.append(fact(sentence))
+        # Distribute only an explicit pair with two complete quantities.
+        pair = PAIR.fullmatch(sentence)
+        if pair:
+            left, right, verb, first, second = pair.groups()
+            if all(QUANTITY.fullmatch(q) for q in (first, second)):
+                facts.extend([fact(f"{left} {verb}s {first}"), fact(f"{right} {verb}s {second}")])
+    return facts
 
 
 def supports(claim: Fact, evidence: Fact) -> bool:
     if not claim.terms and not claim.amounts:
         return False
-    if not claim.terms <= evidence.terms or claim.negative != evidence.negative:
+    if not claim.terms <= evidence.terms or claim.negations != evidence.negations:
         return False
     # Dropping a condition or a bound can turn a limited rule into a universal one.
-    if claim.qualifiers != evidence.qualifiers:
+    if claim.modality != evidence.modality or claim.qualifiers != evidence.qualifiers:
+        return False
+    # Short answers like "Within seven days" may elide the action, never the limit.
+    if claim.qualifiers and claim.terms and claim.order != evidence.order:
         return False
     # Retain word order to distinguish e.g. payer and payee.
     sequence = iter(evidence.order)
     if not all(term in sequence for term in claim.order):
         return False
     # Matching the ordered list avoids swapping two amounts within the same clause.
-    if claim.amounts:
+    if claim.amounts or claim.qualifiers:
         return len(claim.amounts) == len(evidence.amounts) and all(
             matches(a, b) for a, b in zip(claim.amounts, evidence.amounts, strict=True)
         )
@@ -141,7 +211,11 @@ def supports(claim: Fact, evidence: Fact) -> bool:
 def conflicts(claim: Fact, evidence: Fact) -> bool:
     if not claim.terms or claim.terms != evidence.terms:
         return False
-    if claim.negative != evidence.negative:
+    if claim.qualifiers != evidence.qualifiers:
+        return False
+    if claim.modality and evidence.modality and claim.modality != evidence.modality:
+        return True
+    if claim.negations != evidence.negations:
         return True
     return len(claim.amounts) == len(evidence.amounts) == 1 and not matches(
         claim.amounts[0], evidence.amounts[0]
@@ -165,7 +239,7 @@ def metrics(claims: list[dict]) -> dict:
 
 def validate(answer: str, source_texts: list[str]) -> dict:
     abstained = answer.strip() == REFUSAL
-    evidence = [[fact(s) for s in split_claims(text)] for text in source_texts]
+    evidence = [source_facts(text) for text in source_texts]
     claims = []
     unsupported = set()
     for sentence in [] if abstained else split_claims(answer):
