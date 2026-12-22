@@ -99,11 +99,15 @@ return 422. These limits do not sandbox the PDF parser. Use trusted uploads only
 | `POST` | `/documents` | Multipart upload (`file`, optional `doc_id`, optional `region` like `uk`, `nz`, `au-nsw`): .pdf/.html/.txt/.md → chunks → Qdrant. Re-upload replaces. 415 bad type, 413 > 20 MB |
 | `GET` | `/documents` | `[{doc_id, chunks}]` |
 | `DELETE` | `/documents/{doc_id}` | 204, or 404 if unknown |
-| `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}], unverified_numbers}`; 409 if no documents |
+| `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}], unverified_numbers, grounding}`; 409 if no documents |
 | `GET` | `/health` | `{status}`; 503 if Qdrant does not answer (used by the Docker health check) |
 
-`unverified_numbers`: numbers in the answer that are in neither the cited sources nor the
-question (a hallucination warning, see [Refusing unanswerable questions](#refusing-unanswerable-questions-day-6)).
+`grounding.status` is `supported`, `needs_review` or `abstained`. Treat this as an
+English heuristic warning. The service returns the original generated answer.
+`sources[].cited` means the answer references that index, even if it fails validation.
+`unverified_numbers` collects the normalized digit values from claims with no supporting
+link. A conflict or an invalid extra reference may need review even when this list is empty.
+See [citation checks and review](#citation-checks-and-review).
 
 LLM/embedding backend errors map like in `01-ollama-api`: 503 unreachable, 504 timeout,
 502 bad response. Qdrant errors give 503 `vector store unavailable` instead of a 500.
@@ -135,7 +139,7 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `app/ingest.py` | Pipeline: file → pages → chunks → vectors → Qdrant |
 | `app/answer.py` | Numbered sources → prompt → llama3.2:3b → answer with `[n]` citations |
 | `app/main.py` | FastAPI app (endpoints above) |
-| `app/grounding.py` | Numbers in the answer missing from its cited sources (`unverified_numbers`) |
+| `app/grounding.py` | Claim segmentation, citation checks, quantities, conflicts and metrics |
 | `app/retrieval.py` | `Retriever`: question → chunks for every option (dense / bm25 / hybrid with RRF, region filter, rerank). Used by the API and the eval scripts |
 | `app/bm25.py` | In-memory BM25 keyword index over chunk texts |
 | `app/regions.py` | Place names in a question → allowed regions (rules, no model) |
@@ -150,10 +154,11 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `scripts/ingest_file.py` | Ingest local PDFs, print top-k chunks for questions (`-q`), `--answer` for a cited answer |
 | `scripts/download_corpus.py` | Download the documents listed in `../CORPUS.md` into `data/raw/` (git-ignored) + `manifest.json` |
 | `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set for each retrieval config → hit@k, MRR → `results/retrieval*.{csv,json}` |
-| `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, number grounding → `results/answers*.{csv,json}` |
+| `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, claim checks → `results/answers_v2_<label>.json` and `results/answers_v2.csv` |
 | `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
 | `scripts/eval_threshold.py` | Best-match scores (dense, reranker) for answerable vs unanswerable questions → `results/threshold.json` |
-| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + Claude review, no new LLM calls |
+| `scripts/rescore_answers.py` | Read-only replay of ordered, hash-checked v2 evidence |
+| `scripts/grounding_eval.py` | Paired comparison and blinded review of `data/eval/grounding_cases.jsonl` |
 | `data/eval/manual_review.json` | Claude assessment of every saved answer (the wrong ones, with reasons) |
 | `data/eval/questions.jsonl` | Eval set: 48 answerable + 6 unanswerable questions with gold document + pages |
 
@@ -353,7 +358,7 @@ Independent human validation is pending.
 | Correct (LLM judge) | 58.3% | 68.8% | 77.1% |
 | Gold page in the prompt | 89.6% | 100% | 100% |
 | Cited a gold page | 79.2% | 91.7% | 95.8% |
-| Numbers grounded in cited sources | 87.5% | 95.8% | 97.9% |
+| Numbers grounded (historical check) | 87.5% | 95.8% | 97.9% |
 | Unanswerable → "I don't know" | 5/6 | 5/6 | 5/6 |
 | Over-refusal (answerable → "I don't know") | 0% | 0% | 0% |
 | Seconds per question (laptop) | 6.2 | 7.0 | 10.2 |
@@ -385,8 +390,7 @@ Findings:
   three runs in the same order as the Claude review.
 - **Faithfulness without a reference: unusable.** Asked three different ways ("supported?",
   "same thing?", "anything not in the source?"), it gave the same verdict to all 6 pairs
-  (3/6 = always-negative). So faithfulness is checked with a rule instead: every number in
-  the answer must appear in the cited chunks. It caught one real invented number (NSW "24
+  (3/6 = always-negative). The historical number check looked for digits in pooled source texts. It caught one real invented number (NSW "24
   hours") and several right-number-wrong-citation cases; it is blind to wrong claims
   without numbers and flags law names like "Act 2019".
 - Lesson: grading *against a reference* is a much easier task than judging *faithfulness*,
@@ -411,13 +415,94 @@ stamp duty ("a tax on homes costing more than £125,000"), they just do not cont
 asked for. A threshold measures "is the topic here?", not "is the answer here?". With 48
 answerable questions the dense margin (0.68 vs 0.707) is also too thin to trust.
 
-**Shipped instead: an answer-side check.** The number-grounding check from the answer eval
-now runs in `/ask` (`app/grounding.py`): numbers that appear in neither the cited sources
-nor the question are returned as `unverified_numbers`. On the real pipeline it flags the
-stamp-duty answers (`"12", "240000"` in the k=8 run; `"0", "125000"` in a UK-only run,
-where £125,000 is real but comes from a source the answer did not cite) and stays empty on
-correct answers, except for law years such as "Tenant Fees Act 2019". It is a warning
-for the UI ("check this figure"), not a refusal, because of those false alarms.
+The first answer-side check pooled cited chunks, fell back to all retrieved chunks
+and accepted numbers from the question. The current checks below replace that behavior.
+
+## Citation checks and review
+
+The API and evaluation use `app.grounding.validate` with the answer and the ordered
+texts in that request's retrieval result. The validator has no database access. Only
+a valid one-based `[n]` can provide support. User questions and uncited chunks cannot
+supply missing evidence. A conflicting retrieved passage can trigger a warning.
+Each entry of `grounding.claims` records the segment, valid references, malformed or
+out-of-range tags, absence of a valid citation, supporting and conflicting source
+indices and unverified numbers. The exact refusal has no claims. Empty output needs review.
+
+English punctuation and conjunctions split claims. A trailing reference may cover
+coordinated clauses. Checks use ordered content words, negation, selected qualifiers
+and ordered quantities including common currencies, periods and units. A claim needs
+support from each cited chunk separately. Conflicts look for identical term sets with
+opposite polarity or incompatible single quantities. These rules miss some restrictions,
+role changes, modality, written-out numbers and contradictions. Paraphrases, valid
+conversions, clauses split across chunks and additional context can cause false alarms.
+
+`grounding.metrics` uses these ratios, pooled over all claims in offline reports.
+A zero denominator yields JSON `null`. A repeated tag counts once per claim.
+
+- Citation precision divides supported claim–citation links by all links, including invalid tags.
+- Citation recall divides claims with a supporting link by all claims.
+- Citation coverage divides claims with any valid reference by all claims.
+
+A supported link still counts when another source conflicts. These ratios describe
+the validator's decisions. Human judgments of individual links are unavailable.
+
+### Model-free comparison
+
+From this module with the existing environment activated, run
+
+```bash
+python scripts/grounding_eval.py
+python scripts/grounding_eval.py --split development
+python scripts/grounding_eval.py --split additional
+```
+
+The [Phase 2 snapshot](results/grounding_phase2.json) records the case file digest and all three comparisons.
+Both methods see the same saved questions, answers and ordered sources. A positive
+prediction means a numeric warning at `4b39ee6` or a current `needs_review` decision.
+The scope of the warning expanded. **All 60 expectations are AI-generated.** The first
+40 informed implementation. The additional 20 were written after the rules and evaluated
+separately. Both are synthetic and share the author's assumptions.
+
+| Set | Detector | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Development (40) | Legacy | 2 | 1 | 20 | 17 | 66.67% | 9.09% | 16.00% |
+| Development (40) | Current | 22 | 4 | 0 | 14 | 84.62% | 100% | 91.67% |
+| Additional (20) | Legacy | 0 | 1 | 11 | 8 | 0% | 0% | 0% |
+| Additional (20) | Current | 9 | 2 | 2 | 7 | 81.82% | 81.82% | 81.82% |
+| All (60) | Legacy | 2 | 2 | 31 | 25 | 50.00% | 6.06% | 10.81% |
+| All (60) | Current | 31 | 6 | 2 | 21 | 83.78% | 93.94% | 88.57% |
+
+Across these deliberately mixed examples, citation precision was 35/70, recall
+34/68 and coverage 63/68. Legacy code had no claim-link metrics. Cases g53 and g58
+slipped through by dropping a restriction and changing permission into obligation.
+Cases g15–g18, g41 and g45 triggered false alarms. These figures measure a warning
+detector on constructed cases. They cannot estimate live model quality.
+
+### Human review
+
+```bash
+mkdir -p outputs
+python scripts/grounding_eval.py --export outputs/review.jsonl
+# After a reviewer fills out the file
+python scripts/grounding_eval.py --reviews outputs/review.jsonl
+```
+
+Export creates a new shuffled JSONL file without predictions or expectations. Give the
+reviewer only that file. Keep the IDs, questions, answers and ordered sources unchanged.
+Read each claim against its own cited passage. Check parties, roles, time, scope, units,
+negation and conflicts. Mark `supported` only if every claim is supported and all links
+are valid and relevant. Otherwise mark `needs_review` and identify the problem and source
+in `reason`. Use `uncertain` for ambiguous cases and resolve disagreements separately.
+Set `reviewer` to a reviewer alias and `attested` to true only after personal review.
+The importer checks the evidence and requires an explicit decision, reason and attestation.
+It excludes uncertain and unreviewed items and never fills gaps with synthetic labels.
+Attestation is self-reported. Reviewer identity cannot be verified by this tool.
+
+For a fresh full pipeline run use a unique `--label` with `scripts/eval_answers.py`.
+It requires the local model backend. Replay with
+`python scripts/rescore_answers.py results/answers_v2_LABEL.json` using the same raw corpus.
+Ordered chunk IDs and SHA-256 digests bind the evidence. Legacy page labels lack these
+details, so replay rejects those runs and leaves historical files intact.
 
 ## Findings so far
 

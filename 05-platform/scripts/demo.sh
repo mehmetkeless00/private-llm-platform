@@ -56,9 +56,10 @@ rag() {
     "A: \(.answer)\n",
     "Sources (retrieved top 4, * = cited in the answer):",
     (.sources[] | "  \(if .cited then "*" else " " end) [\(.n)] \(.doc_id)  p.\(.page)"),
+    "Citation check (heuristic): \(.grounding.status // "unavailable")",
     (if (.unverified_numbers | length) > 0
-     then "\nNumbers in the answer not found in the cited text: \(.unverified_numbers | join(", "))"
-     else "\nEvery number in the answer appears in the cited text." end)' | fold -s -w 92
+     then "Figures needing review: \(.unverified_numbers | join(", "))"
+     else empty end)' | fold -s -w 92
   end=$(date +%s)
   echo "($((end - start)) s, llama3.2:3b on the laptop via the LiteLLM gateway)"
 }
