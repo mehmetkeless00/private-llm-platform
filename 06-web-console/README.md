@@ -104,6 +104,10 @@ constant vectors. It replays the stored q02 answer to the exact recorded questio
 There is no external model request. Newly computed grounding checks may flag it.
 
 ```zsh
+test -x ../03-rag-service/.venv/bin/python || python3.12 -m venv ../03-rag-service/.venv
+../03-rag-service/.venv/bin/python -m pip install --no-cache-dir -r ../03-rag-service/requirements.lock
+test -x .venv/bin/python || python3.12 -m venv .venv
+.venv/bin/python -m pip install --no-cache-dir -r requirements.lock
 .venv/bin/python -m pip install --no-cache-dir pytest==9.2.0 ruff==0.17.6
 .venv/bin/python -m pytest -q
 .venv/bin/ruff check .

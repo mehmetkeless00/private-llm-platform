@@ -1,159 +1,115 @@
 # Private LLM Platform
 
-A self-hosted LLM platform for companies that cannot send their data to external APIs:
-model serving, retrieval-augmented generation (RAG) with citations, and fine-tuning on
-sector data (real estate), deployed on Kubernetes with GitOps, monitoring, and a gateway
-with per-team keys, rate limits, and budgets.
+A self-hosted platform for answering questions about private documents and
+extracting structured data from real estate listings. It combines model serving,
+owner-scoped retrieval, citation checks, reproducible experiments and operational
+recovery in a single repository.
 
-Everything runs on an **8 GB MacBook** (Ollama + k3d). GPU work (vLLM benchmarks, QLoRA
-training) ran on **free Kaggle T4s: total GPU spend $0**. The module folders contain experiment results and operational notes.
+[Run the console](06-web-console/README.md#local-startup) · [Architecture](docs/web-console.md) · [Recovery drill](05-platform/RECOVERY.md) · [Interview notes](docs/interview.md)
 
-**Demo:** [the platform in seven screens](DEMO.md): GitOps, a cited RAG answer, fine-tuned
-extraction, gateway limits, Grafana under load, and the network policies.
+![Operator overview with service readiness, model availability and historical throughput](docs/console/overview.jpg)
 
-## Web console
+The screenshots show a **local Chromium test** with a temporary PDF, in-memory
+Qdrant and a [recorded model answer](03-rag-service/results/answers_hybrid-region-k4.json)
+for question `q02`. The demo deliberately keeps Ollama offline. Its retrieval
+timing measures the test path with deterministic vectors.
 
-[Start the console locally](06-web-console/README.md#local-startup) to manage private PDFs,
-ask questions, check source passages and explore historical vLLM, RAG and QLoRA results.
-The console uses FastAPI, Jinja and native JavaScript.
-
-These screenshots come from the Chromium integration test. It uses a disposable
-library, deterministic vectors and a [recorded answer](03-rag-service/results/answers_hybrid-region-k4.json)
-to question q02. The Ollama service is deliberately unavailable in this fixture.
-The dashboard plots repository artifacts. The displayed retrieval time belongs
-to the isolated test. No human labels or live generation are implied.
-
-![Console overview with service readiness and historical throughput](docs/console/overview.jpg)
-
-| Document manager | Citation viewer |
+| Document management | Citation inspection |
 |---|---|
-| [![Indexed PDF and upload form](docs/console/documents.jpg)](docs/console/documents.jpg) | [![Recorded answer, grounding warning and owner-checked evidence](docs/console/citations.jpg)](docs/console/citations.jpg) |
+| [![PDF upload and versioned library](docs/console/documents.jpg)](docs/console/documents.jpg) | [![An answer flagged for review and the source passage](docs/console/citations.jpg)](docs/console/citations.jpg) |
 
-[Mobile layout at 390 px](docs/console/mobile.jpg) · [Run the browser test without a model](06-web-console/README.md#test-without-a-model)
-
-## Engineering evidence
-
-- [Local validation record](docs/local-validation.md) with isolated recovery and retrieval measurements
-- [Storage recovery runbook](05-platform/RECOVERY.md) for Qdrant and PostgreSQL
-- [Benchmark manifests and regression checks](02-vllm-benchmark/README.md#reproduction-and-regression-checks)
-- [Monitoring and dashboards](05-platform/README.md#day-4-monitoring)
-- [Manual review protocol](03-rag-service/data/review/README.md) with 70 unlabelled cases
-- [Web console architecture](docs/web-console.md) and [local startup](06-web-console/README.md#local-startup)
+[Mobile view](docs/console/mobile.jpg) · [Earlier Kubernetes walkthrough](DEMO.md)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph company["Company boundary: no data leaves"]
-        direction LR
-        user(["Teams / apps<br/>virtual key sk-..."])
-        subgraph k8s["Kubernetes (k3d)"]
-            gw["LiteLLM gateway<br/>keys · RPM/TPM · budgets · spend log"]
-            pg[("Postgres<br/>keys, spend")]
-            rag["rag-service<br/>FastAPI: upload, hybrid search, cited answers"]
-            api["ollama-api<br/>FastAPI: chat, streaming, API keys"]
-            qd[("Qdrant<br/>vectors, PVC")]
-            mon["Prometheus · Grafana · Alertmanager"]
-            argo["Argo CD<br/>syncs everything from git"]
-        end
-        ollama["Ollama on the host (Metal)<br/>llama3.2:3b · nomic-embed-text"]
-        vllm["vLLM on a GPU node<br/>base + real-estate LoRA adapter"]
-    end
-    git[("GitHub<br/>code, chart, apps")] -->|poll 60 s| argo
-    ci["GitHub Actions<br/>tests → multi-arch images"] --> ghcr[("GHCR")]
-    browser[Browser] --> console[Optional web console]
-    console --> rag & api
-    user --> gw
-    user --> rag
-    rag -->|LLM + embeddings| gw
-    rag --> qd
-    gw --> pg
-    gw --> ollama
-    gw -.GPU day.-> vllm
-    api --> ollama
-    mon -.scrape.-> gw & rag & api
+    Browser --> Web[FastAPI console]
+    Web -->|per-user key| RAG[RAG API]
+    Web -->|model catalog| API[Ollama API]
+    Web --> Reports[Reviewed experiment summaries]
+    RAG --> Q[(Qdrant)]
+    RAG -->|local| Ollama
+    RAG -->|cluster| Gateway[LiteLLM]
+    API --> Ollama
+    Gateway --> Ollama
+    Gateway --> PG[(PostgreSQL)]
+    Prometheus -->|scrape| API
+    Prometheus -->|scrape| RAG
+    Grafana --> Prometheus
+    Argo[Argo CD] --> Chart[Helm applications]
 ```
 
-The model never leaves the company network: Ollama or vLLM serve open-weight models
-(Llama 3.2, Qwen 2.5), embeddings are computed locally, and vectors stay in Qdrant.
-
-## Results
-
-| Phase | Folder | What was built | Key result |
-|---|---|---|---|
-| 1 | [`01-ollama-api`](01-ollama-api/) | FastAPI over Ollama: streaming, OpenAI-compatible endpoint, API keys, Prometheus metrics, load test | Parallel slots 1 → 4: TTFT p50 at 4 users **15.7 s → 0.22 s**, throughput **2.1×** |
-| 2 | [`02-vllm-benchmark`](02-vllm-benchmark/) | vLLM on a T4: FP16 vs AWQ vs GPTQ, throughput/latency at 1-64 users + GSM8K quality | AWQ: **3.8×** faster decode at 1 user, **535 tok/s** at 64 users, quality within 0.5 pt of FP16 |
-| 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, [claim and citation checks](03-rag-service/README.md#citation-checks-and-review), 54 pipeline questions and 60 synthetic grounding development cases | hit@5 **0.90 → 1.00**, correct answers **87.5% → 93.8%** at the service's k=4 (95.8% with k=8), Claude review (AI) |
-| 4 | [`04-fine-tuning`](04-fine-tuning/) | Listing → JSON extraction (UCI dataset, 3,000 train): baselines, QLoRA on a T4, eval, merge for Ollama | Hallucination **45% → 24% → 1.4%** (zero-shot → 5 retrieved examples → QLoRA); F1 **0.67 → 0.79 → 0.975**; 94 min on a free T4, 4.4 GB |
-| 5 | [`05-platform`](05-platform/) | Production images, Helm, Argo CD app-of-apps, CI to GHCR, kube-prometheus-stack, alerts, LiteLLM gateway | git → cluster 142 s, self-heal 2 s, TTFT alert fired under load; gateway 401/403/429/422 and `e2e.sh` 8/8 with RAG through the gateway |
-| 6 | [`06-web-console`](06-web-console/) | Private document management, citation inspection, operational health and experiment explorer | Desktop and mobile Chromium checks with two tenant bindings |
-
-### Highlights
-
-- **Batching is the whole story of LLM serving.** Decode is memory-bandwidth bound, so one
-  request at a time wastes the GPU: on the laptop a single Ollama slot kept throughput flat
-  at ~24 tok/s while TTFT grew with the queue (0.16 s → 7.8 s at 4 users, through
-  Kubernetes). vLLM's continuous batching on a T4 went from 70 tok/s (1 user) to 535 tok/s
-  (64 users).
-- **INT4 helps most where you'd expect least.** AWQ's big win is at low load (smaller
-  weights to read per token). At high load the gap shrinks to 1.09×, but the freed memory
-  became 63% more KV cache: **71 vs 44** concurrent 4k-token requests fit.
-- **In RAG, retrieval is the first thing to fix.** The main failure was the wrong
-  jurisdiction (an NSW question answered from a Victoria guide): a region filter plus BM25
-  fixed it. The local 3B judge scored 58–77% and Claude scored 88–96%. Both are AI
-  assessments. Independent human review is pending.
-- **Examples beat instructions; fine-tuning beats examples.** Showing 1-5 similar labelled
-  listings halved hallucinations and then plateaued (`pets_allowed` stuck at F1 0.31).
-  QLoRA on 3,000 listings (0.76% of the weights trained) brought hallucinations to 1.4% and
-  `pets_allowed` to 0.98 with the short zero-shot prompt. The remaining errors are mostly
-  label noise: the model found cities the labels missed.
-
-## Run it
-
-For the RAG service, configure [private document keys](03-rag-service/README.md#private-documents).
-Before using the cluster quickstart with this change, follow the
-[RAG image promotion and migration notes](05-platform/README.md#private-rag-release).
-
-```bash
-# laptop: macOS, 8 GB RAM, Homebrew, Ollama with llama3.2:3b + nomic-embed-text
-brew install colima docker k3d kubectl helm gh
-bash 05-platform/scripts/up.sh      # cluster → images → secrets → Argo CD → everything synced
-bash 05-platform/scripts/e2e.sh     # gateway key → upload a document → cited answer → metrics
-```
-
-Each phase can also run alone; see its README.
-
-## Design decisions & trade-offs
-
-| Decision | Why | Trade-off |
-|---|---|---|
-| Ollama on the host, pods call it via a selector-less Service | Docker on macOS has no GPU; the Service name stays the same when vLLM replaces it | Laptop-only wiring (EndpointSlice to the VM's host IP) |
-| LiteLLM for team and RAG calls. Ollama API calls the host directly | Keys, limits, budgets and spend in one place; backends swappable by config | An extra hop that must stay up (run 2+ replicas in production) |
-| Hybrid retrieval + region filter, not a bigger model | The failure was retrieval (wrong jurisdiction), not generation | BM25 index kept in memory, rebuilt on start |
-| QLoRA on a free T4 | 2.7 GB for weights + grads + optimizer vs 51 GB for full fine-tuning | T4 has no bf16: fp16 needed fixes in TRL (documented) |
-| Argo CD owns every app; scripts only bootstrap | One owner per object: no drift, every change is a commit | Secrets are created out-of-band (next step: External Secrets / Sealed Secrets) |
-| Trimmed monitoring, no log stack | 8 GB RAM and a small SSD (the disk ran full once, see 05) | Logs are read with `kubectl logs`; Loki is the next step |
-
-## Cost
-
-| Item | Spend |
+| Component | Engineering focus |
 |---|---|
-| GPU (Kaggle T4, vLLM benchmark ~1 h + QLoRA training + evals 2 h 25 min) | $0 |
-| Everything else (laptop, GitHub, GHCR) | $0 |
+| [Ollama API](01-ollama-api/) | FastAPI, OpenAI-compatible endpoints, token streaming, latency instrumentation |
+| [vLLM](02-vllm-benchmark/) | Matched-workload comparisons across FP16, AWQ and GPTQ, run manifests and regression checks |
+| [RAG](03-rag-service/) | Page-aware chunking, dense retrieval, BM25, reciprocal rank fusion and claim-level checks |
+| [Fine-tuning](04-fine-tuning/) | QLoRA adapters, structured extraction, field-level scoring and hallucination analysis |
+| [Operations](05-platform/) | Docker, Kubernetes, Helm, Argo CD, LiteLLM, Prometheus and Grafana |
+| [Console](06-web-console/) | Jinja, native JavaScript and SVG, six responsive views, separate member and operator permissions |
 
-The plan's budget was 50-70 USD of rented GPUs; free GPUs covered every run.
+## Quick start
 
-## Repository
+For a **model-free browser demo**, use Python 3.12, Node 22 and a local Chrome or
+Chromium executable. From the repository root, follow the [test environment setup](06-web-console/README.md#test-without-a-model)
+for the RAG and console dependencies. Set `CHROME` to the executable path. Then run
 
+```sh
+cd 06-web-console
+PYTHON=../03-rag-service/.venv/bin/python JINJA_SITE="$PWD/.venv/lib/python3.12/site-packages" node tests/browser.mjs
 ```
-01-ollama-api/       FastAPI service over Ollama, load test
-02-vllm-benchmark/   vLLM quantization benchmark (Kaggle T4)
-03-rag-service/      RAG service, corpus list, eval set and results
-04-fine-tuning/      dataset prep, baselines, QLoRA training, eval, merge for Ollama
-05-platform/         Helm chart, Argo CD apps, gateway, monitoring, scripts
-06-web-console/      FastAPI console, static interface and browser tests
-PLAN.md              6-week plan with checkboxes · NOTES.md: daily learning log
+
+The test starts its own loopback server, checks two tenants, uploads and replaces
+a PDF, replays an answer, opens the evidence and deletes the test document. It
+exits automatically. It does not require Docker or a GPU.
+
+For **interactive use**, follow the [three-terminal setup](06-web-console/README.md#local-startup)
+to start the current RAG service, optionally connect the Ollama API and provision
+a private console account. With the APIs running and that account file in place,
+start the single console worker from `06-web-console`
+
+```sh
+export CONSOLE_ACCOUNTS="$HOME/.config/private-llm/accounts.json"
+.venv/bin/uvicorn console.main:create_app --factory --host 127.0.0.1 --port 8088 --no-access-log --no-proxy-headers
 ```
 
-**Stack:** Python 3.12 · FastAPI · httpx · Ollama · vLLM · Qdrant · TRL + PEFT ·
-Docker · k3d · Helm · Argo CD · GitHub Actions · Prometheus · Grafana · LiteLLM · Postgres
+Open `http://127.0.0.1:8088`. Upload a text PDF, select it in **RAG Playground**,
+ask a specific question and open a numbered reference. The RAG endpoint returns
+one complete response. Live inference requires locally available models.
+
+## Evidence and limitations
+
+These are **historical experiments**. Workloads and hardware differ between rows.
+
+| Experiment | Result | Interpretation |
+|---|---|---|
+| [Ollama load test](01-ollama-api/results/load_test.csv) | At concurrency 4, median time to first token fell from 15.724 s to 0.218 s with four parallel slots instead of one | Eight requests per setting. Other runs include failures. |
+| [vLLM on a T4](02-vllm-benchmark/results/summary.csv) | At concurrency 64, AWQ delivered 534.8 output tokens/s and FP16 delivered 489.6 | AWQ p95 time to first token was higher, 8.21 s versus 7.69 s. Legacy revisions were unpinned. |
+| [Retrieval](03-rag-service/results/retrieval.csv) | Hit@5 rose from 89.6% for dense search to 100% for hybrid search with region filtering | 48 answerable questions across 27 documents. A retrieved passage does not guarantee a correct answer. |
+| [QLoRA extraction](04-fine-tuning/results/summary.csv) | The rank-16 adapter reached 0.975 micro F1 and a 1.4% hallucination rate | 200 test examples. These metrics concern structured listing extraction. |
+
+**Synthetic development evaluation.** The [grounding detector](03-rag-service/results/grounding_phase2_2.json)
+scored 0.930 F1 for flagging answers that need review on 60 AI-labelled cases.
+Five false alarms and zero misses were recorded. Only 34 of 70 citation links
+passed the heuristic support check. The detector score and link precision answer
+different questions. The [70 independent cases](03-rag-service/data/review/README.md)
+remain unlabelled. Human evaluation is deferred.
+
+**Release validation.** [Local evidence](docs/release-validation.md) separates
+the disposable storage drill, browser replay and offline regression checks from
+live model performance.
+
+## Security and recovery
+
+- The browser receives an opaque HttpOnly session. Service keys stay on the
+  server. Requests use same-origin checks and CSRF protection. RAG derives
+  tenant and owner from a verified service key, including for evidence reads.
+- A single writer stages chunks and publishes a versioned manifest. Conditional
+  writes protect against stale edits. Superseded evidence becomes unavailable.
+- [Recovery tooling](05-platform/RECOVERY.md) verifies archives, restores to
+  fresh targets and can compact an isolated Qdrant copy. Retention is report-only.
+- This is a portfolio implementation for a trusted local environment. Remote
+  access requires TLS and identity integration. The console uses process-local
+  sessions. Grounding remains heuristic. Review the [GitOps configuration](05-platform/argocd/apps/llm-platform.yaml)
+  before merging chart changes because Argo CD tracks `main` automatically.
