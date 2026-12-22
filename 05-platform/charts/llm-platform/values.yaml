@@ -34,6 +34,25 @@ containerSecurityContext:
   capabilities: {drop: ["ALL"]}
 
 apps:
+  # Opt in only with matching API and console images. Local port-forward only.
+  web-console:
+    enabled: false
+    image: web-console
+    port: 8088
+    replicas: 1
+    env:
+      CONSOLE_ORIGIN: http://127.0.0.1:8088
+      CONSOLE_ACCOUNTS: /run/console/accounts.json
+      RAG_URL: http://rag-service:8001
+      CHAT_URL: http://ollama-api:8000
+    extraVolumes:
+      - name: accounts
+        mountPath: /run/console
+        secret: console-accounts
+    resources:
+      requests: {cpu: 25m, memory: 64Mi}
+      limits: {memory: 256Mi}
+
   ollama-api:
     enabled: true
     image: ollama-api

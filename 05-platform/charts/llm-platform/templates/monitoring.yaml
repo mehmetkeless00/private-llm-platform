@@ -1,6 +1,6 @@
 {{- if .Values.monitoring.enabled }}
 {{- range $name, $app := .Values.apps }}
-{{- if $app.enabled }}
+{{- if and $app.enabled (ne $name "web-console") }}
 {{- $ctx := dict "name" $name "root" $ }}
 ---
 # Prometheus scrapes /metrics of every pod behind the Service (job/service label = name)

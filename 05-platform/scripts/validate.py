@@ -17,7 +17,12 @@ def main():
         assert yaml.safe_load(path.read_text())["jobs"], path
     for path in (ROOT / "05-platform/argocd").rglob("*.yaml"):
         list(yaml.safe_load_all(path.read_text()))
-    for module in ("01-ollama-api", "02-vllm-benchmark", "03-rag-service"):
+    for module in (
+        "01-ollama-api",
+        "02-vllm-benchmark",
+        "03-rag-service",
+        "06-web-console",
+    ):
         lines = (ROOT / module / "requirements.lock").read_text().splitlines()
         pins = [s.strip() for s in lines if s.strip() and not s.strip().startswith("#")]
         assert pins and all(
@@ -58,9 +63,51 @@ def main():
             }
             assert secrets["RAG_API_KEYS"]["name"] != secrets["LLM_API_KEY"]["name"]
     denied = subprocess.run(
-        helm + ["--set", "apps.rag-service.replicas=2"], capture_output=True
+        helm + ["--set", "apps.rag-service.replicas=2"],
+        check=False,
+        capture_output=True,
     )
     assert denied.returncode != 0 and b"one writer replica" in denied.stderr
+    assert "web-console" not in deploy
+    enabled = helm + ["--set", "apps.web-console.enabled=true"]
+    resources = {
+        (obj["kind"], obj["metadata"]["name"]): obj
+        for obj in yaml.safe_load_all(subprocess.check_output(enabled))
+        if obj
+    }
+    web = resources["Deployment", "web-console"]["spec"]
+    assert web["replicas"] == 1 and web["strategy"]["type"] == "Recreate"
+    pod = web["template"]["spec"]
+    assert not pod["automountServiceAccountToken"]
+    assert pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"]
+    assert any(
+        volume.get("secret", {}).get("secretName") == "console-accounts"
+        for volume in pod["volumes"]
+    )
+    policy = resources["NetworkPolicy", "web-console"]["spec"]
+    assert not policy["ingress"]
+    assert {
+        rule["to"][0]["podSelector"]["matchLabels"]["app.kubernetes.io/name"]
+        for rule in policy["egress"]
+    } == {"rag-service", "ollama-api"}
+    assert ("ServiceMonitor", "web-console") not in resources
+    denied = subprocess.run(
+        enabled + ["--set", "apps.web-console.replicas=2"],
+        check=False,
+        capture_output=True,
+    )
+    assert denied.returncode != 0 and b"one replica" in denied.stderr
+    recipe = (ROOT / "06-web-console/Dockerfile").read_text()
+    assert (
+        "USER 10001" in recipe and "EXPOSE 8088" in recipe and "COPY . " not in recipe
+    )
+    assert "console.main:create_app" in json.loads(recipe.split("CMD ")[-1])
+    subprocess.run(
+        ["docker", "compose", "--env-file", "/dev/null", "config", "--quiet"],
+        cwd=ROOT / "06-web-console",
+        env={**os.environ, "CONSOLE_ACCOUNTS": "/dev/null"},
+        check=True,
+    )
     dashboards = [
         json.loads(value)
         for d in objects
