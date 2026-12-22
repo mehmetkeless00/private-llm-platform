@@ -7,29 +7,84 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
+from threading import BoundedSemaphore
 from typing import Annotated
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.routing import APIRoute
+from fastapi.security import HTTPBearer
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import ApiException
 
 from app import answer as answer_mod
-from app.documents import UnsupportedDocument
+from app.auth import Principal, authenticate, load_keys
+from app.documents import DocumentTooLarge, InvalidDocument, UnsupportedDocument
 from app.embeddings import Embedder
 from app.ingest import ingest
 from app.llm_backend import make_client
 from app.metrics import HTTP_LATENCY, HTTP_REQUESTS, RAG_RETRIEVED_CHUNKS, RAG_STAGE_SECONDS
 from app.retrieval import RetrievalConfig, Retriever
-from app.store import ChunkStore
+from app.store import ChunkStore, WriteIncomplete
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB: the biggest corpus PDF is far below this
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
 DOC_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 REGION = re.compile(r"^[a-z]{2,5}(-[a-z]{2,5})?$")  # "uk", "nz", "au-nsw"
+
+
+class PrivateRoute(APIRoute):
+    """Authorize before FastAPI reads JSON or spools multipart data."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+        upload = self.path == "/documents" and "POST" in self.methods
+
+        async def private(request: Request):
+            state = request.app.state
+            principal = authenticate(request.headers.getlist("authorization"), state.keys)
+            if principal is None:
+                raise HTTPException(
+                    401, "invalid credentials", headers={"WWW-Authenticate": "Bearer"}
+                )
+            request.state.principal = principal
+            limit = MAX_REQUEST_BYTES if upload else 16 * 1024
+            length = request.headers.get("content-length")
+            if length and (
+                not length.isascii()
+                or not length.isdecimal()
+                or len(length) > 12
+                or int(length) > limit
+            ):
+                raise HTTPException(413, "request too large")
+            remaining = limit
+
+            async def receive():
+                nonlocal remaining
+                message = await request.receive()
+                remaining -= len(message.get("body", b""))
+                if remaining < 0:
+                    raise HTTPException(413, "request too large")
+                return message
+
+            limited = Request(request.scope, receive=receive)
+            if not upload:
+                return await handler(limited)
+            if not state.upload_slot.acquire(blocking=False):
+                raise HTTPException(429, "upload in progress", headers={"Retry-After": "5"})
+            try:
+                # FastAPI reuses the parsed form and validates File/Form parameters.
+                async with limited.form(max_files=1, max_fields=4, max_part_size=1024):
+                    return await handler(limited)
+            finally:
+                state.upload_slot.release()
+
+        return private
 
 
 def config_from_env() -> RetrievalConfig:
@@ -61,8 +116,10 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        app.state.keys = load_keys()
+        app.state.upload_slot = BoundedSemaphore(1)
         app.state.embedder = embedder or Embedder()
-        app.state.store = store or ChunkStore(default_qdrant())
+        app.state.store = store or ChunkStore(default_qdrant(), collection="rag_private_v1")
         config = retrieval or config_from_env()
         if config.rerank and reranker is None:
             from app.rerank import Reranker  # downloads ~80 MB on first start
@@ -70,12 +127,24 @@ def create_app(
             app.state.reranker = Reranker()
         else:
             app.state.reranker = reranker
-        app.state.retriever = Retriever(
-            app.state.embedder, app.state.store, config, app.state.reranker
-        )
+
+        @lru_cache(maxsize=2)
+        def retriever(principal: Principal) -> Retriever:
+            return Retriever(
+                app.state.embedder, app.state.store.scoped(principal), config, app.state.reranker
+            )
+
+        app.state.retriever = retriever
         app.state.chat = chat_client or make_client(180)
-        yield
-        app.state.chat.close()
+        try:
+            yield
+        finally:
+            retriever.cache_clear()
+            app.state.chat.close()
+            if embedder is None:
+                app.state.embedder.client.close()
+            if store is None:
+                app.state.store.client.close()
 
     app = FastAPI(title="RAG service", lifespan=lifespan)
 
@@ -105,8 +174,9 @@ def create_app(
             status, msg = 503, "model backend unavailable"
         return JSONResponse(status_code=status, content={"detail": msg})
 
+    @app.exception_handler(WriteIncomplete)
     @app.exception_handler(ApiException)
-    async def store_error(request: Request, exc: ApiException) -> JSONResponse:
+    async def store_error(request: Request, exc: ApiException | WriteIncomplete) -> JSONResponse:
         # Qdrant server down or failing: a dependency problem (503), not a bug (500).
         return JSONResponse(status_code=503, content={"detail": "vector store unavailable"})
 
@@ -120,11 +190,19 @@ def create_app(
     def health(request: Request) -> dict:
         # Readiness: answers only if Qdrant answers (the store error handler gives 503),
         # so Docker/Kubernetes health checks see a broken dependency.
-        return {"status": "ok", "chunks": request.app.state.store.count()}
+        request.app.state.store.client.collection_exists(request.app.state.store.collection)
+        return {"status": "ok"}
+
+    # Publish the Bearer security scheme for Swagger and generated clients. PrivateRoute
+    # validates the binding before FastAPI parses request bodies or resolves dependencies.
+    private = APIRouter(route_class=PrivateRoute, dependencies=[Depends(HTTPBearer())])
+
+    def current(request: Request) -> Retriever:
+        return request.app.state.retriever(request.state.principal)
 
     # Plain `def` (not async): embedding and LLM calls use a blocking httpx client, and
     # FastAPI runs sync endpoints in a thread pool, so they don't block the event loop.
-    @app.post("/documents", status_code=201)
+    @private.post("/documents", status_code=201)
     def upload_document(
         request: Request,
         file: Annotated[UploadFile, File()],
@@ -135,9 +213,9 @@ def create_app(
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, f"file larger than {MAX_UPLOAD_BYTES // 2**20} MB")
         doc_id = doc_id or doc_id_from(file.filename or "")
-        if not DOC_ID.match(doc_id):
+        if not DOC_ID.fullmatch(doc_id):
             raise HTTPException(422, "doc_id: lowercase letters, digits, _ and -, max 80")
-        if region is not None and not REGION.match(region):
+        if region is not None and not REGION.fullmatch(region):
             raise HTTPException(422, "region: like 'uk', 'nz' or 'au-nsw'")
         try:
             result = ingest(
@@ -145,43 +223,46 @@ def create_app(
                 file.filename or "",
                 data,
                 request.app.state.embedder,
-                request.app.state.store,
+                current(request).store,
                 region=region,
             )
         except UnsupportedDocument as e:
             raise HTTPException(415, str(e)) from e
-        request.app.state.retriever.invalidate()  # BM25 index must see the new chunks
+        except InvalidDocument as e:
+            raise HTTPException(422, str(e)) from e
+        except DocumentTooLarge as e:
+            raise HTTPException(413, str(e)) from e
         return {**result.__dict__, "region": region}
 
-    @app.get("/documents")
+    @private.get("/documents")
     def list_documents(request: Request) -> list[dict]:
-        docs = request.app.state.store.list_documents()
+        docs = current(request).store.list_documents()
         return [{"doc_id": d, "chunks": n} for d, n in docs.items()]
 
-    @app.delete("/documents/{doc_id}", status_code=204)
+    @private.delete("/documents/{doc_id}", status_code=204)
     def delete_document(request: Request, doc_id: str) -> None:
-        store: ChunkStore = request.app.state.store
-        if store.count(doc_id) == 0:
+        if not current(request).store.delete_document(doc_id):
             raise HTTPException(404, f"document not found: {doc_id}")
-        store.delete_document(doc_id)
-        request.app.state.retriever.invalidate()
 
     class AskRequest(BaseModel):
         question: str = Field(min_length=3, max_length=1000)
         k: int = Field(4, ge=1, le=10)  # more chunks = more context but slower prefill
-        doc_id: str | None = None  # restrict the search to one document
+        doc_id: str | None = Field(default=None, pattern=DOC_ID.pattern)
 
-    @app.post("/ask")
+    @private.post("/ask")
     def ask(request: Request, body: AskRequest) -> dict:
-        store: ChunkStore = request.app.state.store
-        if store.count() == 0:
+        retriever = current(request)
+        if body.doc_id is not None and not retriever.store.count(body.doc_id):
+            raise HTTPException(404, "document not found")
+        if body.doc_id is None and not retriever.store.count():
             raise HTTPException(409, "no documents uploaded yet")
         with RAG_STAGE_SECONDS.labels("retrieval").time():
-            hits = request.app.state.retriever.search(body.question, k=body.k, doc_id=body.doc_id)
+            hits = retriever.search(body.question, k=body.k, doc_id=body.doc_id)
         RAG_RETRIEVED_CHUNKS.observe(len(hits))
         with RAG_STAGE_SECONDS.labels("generation").time():
             return answer_mod.answer(body.question, hits, client=request.app.state.chat)
 
+    app.include_router(private)
     return app
 
 

@@ -3,9 +3,13 @@
 from dataclasses import dataclass
 
 from app.chunking import DEFAULT_OVERLAP, DEFAULT_SIZE, chunk_pages
-from app.documents import read_pages
+from app.documents import DocumentTooLarge, InvalidDocument, read_pages
 from app.embeddings import Embedder
 from app.store import ChunkStore
+
+MAX_OWNER_CHUNKS = 4096
+MAX_CHUNKS = 512
+MAX_CHUNK_CHARS = 8192
 
 
 @dataclass
@@ -28,11 +32,16 @@ def ingest(
 ) -> IngestResult:
     pages = read_pages(filename, data)
     chunks = chunk_pages(doc_id, pages, size=size, overlap=overlap)
-    vectors = embedder.embed([c.text for c in chunks]) if chunks else []
-    store.ensure_collection(embedder.dim)
-    store.delete_document(doc_id)  # re-upload replaces the old version
-    if chunks:
-        store.upsert(chunks, vectors, region=region)
+    if not chunks:
+        raise InvalidDocument("no extractable text")
+    if len(chunks) > MAX_CHUNKS or any(len(c.text) > MAX_CHUNK_CHARS for c in chunks):
+        raise DocumentTooLarge("too many chunks or chunk too long")
+    # The API admits one upload at a time. Replacing a document frees its previous quota.
+    others = sum(n for name, n in store.list_documents().items() if name != doc_id)
+    if others + len(chunks) > MAX_OWNER_CHUNKS:
+        raise DocumentTooLarge("owner chunk quota exceeded")
+    vectors = embedder.embed([c.text for c in chunks])
+    store.replace(chunks, vectors, region)
     return IngestResult(
         doc_id=doc_id,
         pages=len(pages),

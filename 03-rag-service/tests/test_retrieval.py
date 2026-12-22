@@ -85,7 +85,7 @@ def test_retriever_rerank_and_invalidate(embedder, store):
     r = Retriever(embedder, store, RetrievalConfig("bm25", rerank=True), ReverseReranker())
     assert [h["doc_id"] for h in r.search("rent", k=3)] == ["a"]
     ingest("b", "b.txt", b"rent rent rent", embedder, store)
-    assert [h["doc_id"] for h in r.search("rent", k=3)] == ["a"]  # stale index
+    assert len(r.search("rent", k=3)) == 2  # manifest change refreshes the cache
     r.invalidate()
     assert len(r.search("rent", k=3)) == 2
 
@@ -93,3 +93,7 @@ def test_retriever_rerank_and_invalidate(embedder, store):
 def test_rerank_needs_reranker(embedder, store):
     with pytest.raises(ValueError):
         Retriever(embedder, store, RetrievalConfig(rerank=True))
+
+
+def test_no_indexable_terms():
+    assert BM25([chunk("a", "a", None, "the and it")]).search("lease", k=1) == []
