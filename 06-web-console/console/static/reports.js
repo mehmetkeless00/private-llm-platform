@@ -260,7 +260,7 @@ export function evaluation(r) {
     panel(
       title("Grounding · development", badge("AI synthetic", "amber")),
       note(
-        "Positive class is supported. " +
+        "Positive class is needs_review (flag for review). " +
           g.tp +
           " true positives, " +
           g.tn +

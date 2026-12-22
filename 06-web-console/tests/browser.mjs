@@ -235,6 +235,30 @@ try {
   await seen("8212.2");
   await go("evaluation");
   await seen("No human-reviewed results published.");
+  assert(
+    await js(
+      'document.body.innerText.includes("Positive class is needs_review")',
+    ),
+    "The evaluation positive class is the review warning",
+  );
+  for (const page of [
+    "overview",
+    "documents",
+    "playground",
+    "citations",
+    "benchmarks",
+    "evaluation",
+  ]) {
+    await go(page);
+    await fits();
+    assert.equal(await js('document.querySelectorAll("main h1").length'), 1);
+    assert(
+      await js(
+        'Array.from(document.querySelectorAll("button")).every(b=>b.innerText.trim() || b.getAttribute("aria-label"))',
+      ),
+      "Unlabelled button",
+    );
+  }
   await size(390, 844);
   for (const page of [
     "benchmarks",
@@ -248,6 +272,16 @@ try {
     await fits();
   }
   await capture("mobile");
+  await click("#menu");
+  assert(
+    await js('document.activeElement.matches("nav a[aria-current]")'),
+    "Mobile menu must move keyboard focus to the active page",
+  );
+  await js('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))');
+  assert(
+    await js('document.activeElement.id==="menu"'),
+    "Escape must return focus to the menu button",
+  );
   await click("#menu");
   assert(await js('document.querySelector("aside").offsetWidth>0'));
   await go("documents");

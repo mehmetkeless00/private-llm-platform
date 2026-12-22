@@ -97,6 +97,7 @@ async function overview(get) {
   const result = stack();
   const docs = library.documents;
   const metrics = state.metrics;
+  const chunks = docs?.reduce((n, d) => n + d.chunks, 0);
   const cards = [
     [
       "Services ready",
@@ -110,7 +111,7 @@ async function overview(get) {
       "Documents",
       docs?.length ?? "—",
       docs
-        ? docs.reduce((n, d) => n + d.chunks, 0) + " indexed chunks"
+        ? chunks + (chunks === 1 ? " indexed chunk" : " indexed chunks")
         : "Library unavailable",
       "file",
     ],
@@ -175,6 +176,9 @@ function openSource(n) {
 }
 function menu(open) {
   document.body.classList.toggle("menu", open);
+  if (open) $("nav a[aria-current]").focus();
+  else if ($("#menu").getAttribute("aria-expanded") === "true")
+    $("#menu").focus();
   $("#menu").setAttribute("aria-expanded", String(open));
 }
 async function render(notice = "") {
