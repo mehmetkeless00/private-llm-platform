@@ -11,6 +11,26 @@ training) ran on **free Kaggle T4s: total GPU spend $0**. The module folders con
 **Demo:** [the platform in seven screens](DEMO.md): GitOps, a cited RAG answer, fine-tuned
 extraction, gateway limits, Grafana under load, and the network policies.
 
+## Web console
+
+[Start the console locally](06-web-console/README.md#local-startup) to manage private PDFs,
+ask questions, check source passages and explore historical vLLM, RAG and QLoRA results.
+The console uses FastAPI, Jinja and native JavaScript.
+
+These screenshots come from the Chromium integration test. It uses a disposable
+library, deterministic vectors and a [recorded answer](03-rag-service/results/answers_hybrid-region-k4.json)
+to question q02. The Ollama service is deliberately unavailable in this fixture.
+The dashboard plots repository artifacts. The displayed retrieval time belongs
+to the isolated test. No human labels or live generation are implied.
+
+![Console overview with service readiness and historical throughput](docs/console/overview.jpg)
+
+| Document manager | Citation viewer |
+|---|---|
+| [![Indexed PDF and upload form](docs/console/documents.jpg)](docs/console/documents.jpg) | [![Recorded answer, grounding warning and owner-checked evidence](docs/console/citations.jpg)](docs/console/citations.jpg) |
+
+[Mobile layout at 390 px](docs/console/mobile.jpg) · [Run the browser test without a model](06-web-console/README.md#test-without-a-model)
+
 ## Engineering evidence
 
 - [Local validation record](docs/local-validation.md) with isolated recovery and retrieval measurements
@@ -18,7 +38,7 @@ extraction, gateway limits, Grafana under load, and the network policies.
 - [Benchmark manifests and regression checks](02-vllm-benchmark/README.md#reproduction-and-regression-checks)
 - [Monitoring and dashboards](05-platform/README.md#day-4-monitoring)
 - [Manual review protocol](03-rag-service/data/review/README.md) with 70 unlabelled cases
-- [Web console design](docs/web-console.md) for a future implementation
+- [Web console architecture](docs/web-console.md) and [local startup](06-web-console/README.md#local-startup)
 
 ## Architecture
 
@@ -41,6 +61,8 @@ flowchart LR
     end
     git[("GitHub<br/>code, chart, apps")] -->|poll 60 s| argo
     ci["GitHub Actions<br/>tests → multi-arch images"] --> ghcr[("GHCR")]
+    browser[Browser] --> console[Optional web console]
+    console --> rag & api
     user --> gw
     user --> rag
     rag -->|LLM + embeddings| gw
@@ -64,6 +86,7 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
 | 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, [claim and citation checks](03-rag-service/README.md#citation-checks-and-review), 54 pipeline questions and 60 synthetic grounding development cases | hit@5 **0.90 → 1.00**, correct answers **87.5% → 93.8%** at the service's k=4 (95.8% with k=8), Claude review (AI) |
 | 4 | [`04-fine-tuning`](04-fine-tuning/) | Listing → JSON extraction (UCI dataset, 3,000 train): baselines, QLoRA on a T4, eval, merge for Ollama | Hallucination **45% → 24% → 1.4%** (zero-shot → 5 retrieved examples → QLoRA); F1 **0.67 → 0.79 → 0.975**; 94 min on a free T4, 4.4 GB |
 | 5 | [`05-platform`](05-platform/) | Production images, Helm, Argo CD app-of-apps, CI to GHCR, kube-prometheus-stack, alerts, LiteLLM gateway | git → cluster 142 s, self-heal 2 s, TTFT alert fired under load; gateway 401/403/429/422 and `e2e.sh` 8/8 with RAG through the gateway |
+| 6 | [`06-web-console`](06-web-console/) | Private document management, citation inspection, operational health and experiment explorer | Desktop and mobile Chromium checks with two tenant bindings |
 
 ### Highlights
 
@@ -128,6 +151,7 @@ The plan's budget was 50-70 USD of rented GPUs; free GPUs covered every run.
 03-rag-service/      RAG service, corpus list, eval set and results
 04-fine-tuning/      dataset prep, baselines, QLoRA training, eval, merge for Ollama
 05-platform/         Helm chart, Argo CD apps, gateway, monitoring, scripts
+06-web-console/      FastAPI console, static interface and browser tests
 PLAN.md              6-week plan with checkboxes · NOTES.md: daily learning log
 ```
 

@@ -1,8 +1,83 @@
-# Web console implementation plan
+# Web console architecture
 
-**Status** Proposed Phase 4. The repository currently has API services, evaluation
-scripts and Grafana dashboards. No console, browser session layer or new endpoint
-described as proposed below has been implemented.
+**Phase 4 implementation** · [Startup and tests](../06-web-console/README.md) · [Screenshots](../README.md#web-console)
+
+The console ships as a separate, optional FastAPI process. Jinja renders login
+and the authenticated shell. Browser modules load the six views on demand.
+The browser keeps the last question and answer in the current tab's memory.
+Reloading the page discards them. The service uses fixed outbound routes and has
+no Qdrant, PostgreSQL, model host, gateway or Kubernetes credentials.
+
+```mermaid
+flowchart LR
+  Browser -->|same origin| Console[FastAPI and Jinja]
+  Console -->|per-user key| RAG[RAG API]
+  Console -->|separate key| Catalog[Ollama API]
+  Console -->|operator summaries| Files[Reviewed artifacts]
+  Browser -. operator links .-> Grafana
+  Browser -. operator links .-> ArgoCD
+```
+
+## Implemented contracts
+
+| Browser route | Service behavior |
+|---|---|
+| POST /login | Check a console passphrase with scrypt and validate the RAG binding against a versioned private listing. Unknown accounts and invalid passwords get a generic error. Login requires RAG availability. |
+| POST /api/logout | Revoke the opaque session and clear the cookie. Sessions also expire after 30 minutes, on upstream authentication failure or process restart. |
+| GET /api/overview | Probe both APIs concurrently at /live and /health. Read the configured model from /v1/models when bound. Only operators receive selected numeric aggregates from RAG /metrics. |
+| GET /api/documents | Read /documents?versions=true. Only active documents appear. Chunk counts, retrieval mode and versions come from the service. |
+| POST /api/documents | Accept a single PDF up to 20 MiB. Create uses If-None-Match star. A confirmed replacement includes the quoted observed version in If-Match. |
+| DELETE /api/documents/{id} | Require an observed version. The UI prompts first. RAG checks ownership and version under its writer lock. HTTP 412 means refresh and review the new version. |
+| POST /api/ask | Send a single question, k from 1 to 10 and optional doc_id. The RAG API returns a complete answer. Cancelling the wait can leave inference running. |
+| GET /api/evidence/{ref} | Resolve the cited chunk in RAG. Check the authenticated scope, active manifest and exact reference. The UI verifies the returned document, version and page before showing text. |
+| GET /api/reports | Operators only. Five fixed local summary files are checked for path, size and SHA-256 before projection. A missing or changed bundle fails closed. |
+| GET /live and /health | Console process probes. Dependency status appears separately on Overview. |
+
+[Route handlers](../06-web-console/console/main.py) select credentials from trusted
+[account bindings](../06-web-console/console/accounts.py). The login page has
+no JavaScript. Cookies use HttpOnly, SameSite Strict and Secure with the Host
+prefix under HTTPS. The server checks exact Host, mutation Origin and a per-session
+CSRF token for all /api calls. The login form relies on Origin before a session
+exists. Response caching is disabled. A restrictive CSP, automatic template
+escaping, text nodes and [response projections](../06-web-console/console/contracts.py)
+limit exposure to untrusted content. The process caps sessions at 128 and permits
+15 sign-in attempts per minute globally. It accepts one upload at a time and
+requires a bounded Content-Length. Operators cannot bypass document ownership.
+
+## Interpretation and scope
+
+- Refresh is explicit. Readiness is a probe at one point in time. RAG readiness
+  tests Qdrant. A catalog entry identifies a configured model even when its
+  inference host is unavailable. Average retrieval time uses the RAG histogram
+  sum and count since process start. An em dash indicates missing data.
+- The [artifact index](../06-web-console/console/reports.py) records Git snapshot
+  dates. Update paths, hashes and dates together after reviewing new artifacts.
+  Benchmark lines use the legacy concurrency categories. The AI judge in the
+  console uses the answers CSV's correct column. The README's separate Claude
+  assessment uses manual_correct. Both assessments are automated. The synthetic
+  development cases are separate from the paused, unlabelled human evaluation.
+- Citations connect retrieved text to claim checks. The validator is heuristic.
+  The recorded demo illustrates a conditional passage and a less qualified
+  answer that the validator flags. A user must review the underlying rule.
+- The console uses native JavaScript without compilation. No standalone SSE
+  chat, live model comparison, original PDF download, direct Prometheus queries
+  or cluster administration is included. The service APIs remain independently
+  accessible. Grafana provides time series. Argo CD handles deployments.
+- This single-worker design targets trusted local use. Identity-provider
+  integration, multi-replica session management and external TLS deployment
+  need separate validation.
+
+## Local verification
+
+Chromium exercised sign-in, upload, replacement, cancellation, errors, recorded
+answer playback, current and deleted evidence, operator restrictions and a second
+tenant. The desktop viewport was 1440 × 1200 and the mobile viewport 390 × 844.
+A separate loopback smoke test ran all three FastAPI processes with the model
+host intentionally unavailable. Console RSS was 84,288 KiB at one sample.
+This was a functional check, not a load benchmark.
+
+<details>
+<summary>Original Phase 4 proposal and deferred work (historical)</summary>
 
 ## Architecture decision
 
@@ -125,3 +200,5 @@ Helm's historical image tag does not guarantee local source parity.
 
 No automatic model downloads, live benchmarks, training, retention actions or
 infrastructure changes belong in the first release.
+
+</details>
