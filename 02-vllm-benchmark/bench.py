@@ -190,7 +190,9 @@ async def main() -> None:
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
 
-    tokenizer = Tokenizer.from_pretrained(args.tokenizer, revision=args.tokenizer_revision)
+    tokenizer = Tokenizer.from_pretrained(
+        args.tokenizer, revision=args.tokenizer_revision
+    )
     out_dir = Path(args.out) / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
 

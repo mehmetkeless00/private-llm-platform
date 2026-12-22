@@ -61,7 +61,9 @@ helm lint --strict 05-platform/charts/llm-platform
 ```
 
 Ruff lint, changed-file formatting, shell syntax, Compose validation, Helm
-rendering, static dashboard and workflow checks passed. The local environment
+rendering, static dashboard and workflow checks passed. A broader format check
+also identified pre-existing differences in `02-vllm-benchmark/report.py` and
+`04-fine-tuning/gpu/KAGGLE.md`. These files were left untouched. The local environment
 did not provide ShellCheck, kubeconform, promtool or cached service images.
 The non-root image smoke checks and optional CI drill were added to workflows.
 Remote CI, live scrapes, dashboard rendering, alert delivery, Argo sync and

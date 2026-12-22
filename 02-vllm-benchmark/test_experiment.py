@@ -25,8 +25,14 @@ class ExperimentTests(unittest.TestCase):
             dict(gsm8k_errors=1),
         ):
             with self.subTest(change=change):
-                self.assertTrue(exp.compare(base, {**base, key: {**base[key], **change}}))
-        for change in (dict(requests=1), dict(output_tok_s=float("nan")), dict(model="other")):
+                self.assertTrue(
+                    exp.compare(base, {**base, key: {**base[key], **change}})
+                )
+        for change in (
+            dict(requests=1),
+            dict(output_tok_s=float("nan")),
+            dict(model="other"),
+        ):
             with self.assertRaises(ValueError):
                 exp.compare(base, {**base, key: {**base[key], **change}})
         with self.assertRaises(ValueError):
@@ -60,7 +66,11 @@ class ExperimentTests(unittest.TestCase):
             raw.write_text(json.dumps(dict(summary=bench)))
             (d / "gsm8k.json").write_text(
                 json.dumps(
-                    dict(summary=dict(model="test", label="awq", n=2, accuracy=0.5, errors=0))
+                    dict(
+                        summary=dict(
+                            model="test", label="awq", n=2, accuracy=0.5, errors=0
+                        )
+                    )
                 )
             )
             exp.finish(d)
@@ -82,7 +92,12 @@ class DriverTests(unittest.TestCase):
             res = subprocess.run(
                 ["bash", "run_all.sh", "absent"],
                 cwd=Path(__file__).parent,
-                env={**os.environ, "OUT": tmp, "PYTHON": sys.executable, "DRY_RUN": "1"},
+                env={
+                    **os.environ,
+                    "OUT": tmp,
+                    "PYTHON": sys.executable,
+                    "DRY_RUN": "1",
+                },
                 capture_output=True,
             )
             self.assertNotEqual(res.returncode, 0)

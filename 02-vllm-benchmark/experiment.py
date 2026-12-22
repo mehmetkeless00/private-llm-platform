@@ -31,7 +31,9 @@ def package(name):
 
 def begin(directory, revision, tokenizer_revision, bench, quality):
     env = read_env(directory / "env.txt")
-    pinned = all(re.fullmatch("[0-9a-f]{40}", s) for s in (revision, tokenizer_revision))
+    pinned = all(
+        re.fullmatch("[0-9a-f]{40}", s) for s in (revision, tokenizer_revision)
+    )
     if not pinned and (revision or tokenizer_revision):
         raise ValueError("set both immutable model and tokenizer revisions")
     if pinned and "backend" in env:
@@ -68,7 +70,8 @@ def begin(directory, revision, tokenizer_revision, bench, quality):
         machine=platform.machine(),
         packages={p: package(p) for p in ("httpx", "tokenizers", "vllm", "torch")},
         scripts={
-            p: sha(ROOT / p) for p in ("bench.py", "gsm8k_eval.py", "run_all.sh", "experiment.py")
+            p: sha(ROOT / p)
+            for p in ("bench.py", "gsm8k_eval.py", "run_all.sh", "experiment.py")
         },
         config=config,
     )
@@ -79,7 +82,11 @@ def begin(directory, revision, tokenizer_revision, bench, quality):
 def hashes(d):
     return {
         p.name: sha(p)
-        for p in [d / "manifest.json", d / "gsm8k.json", *sorted(d.glob("bench_c*.json"))]
+        for p in [
+            d / "manifest.json",
+            d / "gsm8k.json",
+            *sorted(d.glob("bench_c*.json")),
+        ]
     }
 
 
@@ -123,7 +130,10 @@ def read(root, allow_legacy=False):
                 or quality["label"] != key[0]
                 or quality["model"] != row["model"]
                 or path.name != f"bench_c{key[1]}.json"
-                or (config and (config["model"] != row["model"] or quality["n"] != config["n"]))
+                or (
+                    config
+                    and (config["model"] != row["model"] or quality["n"] != config["n"])
+                )
             ):
                 raise ValueError("inconsistent experiment identity")
             result[key] = dict(
@@ -144,7 +154,14 @@ def compare(baseline, candidate):
     failures = []
     for key, a in baseline.items():
         b = candidate[key]
-        for field in ("model", "input_len", "output_len", "requests", "gsm8k_n", "config"):
+        for field in (
+            "model",
+            "input_len",
+            "output_len",
+            "requests",
+            "gsm8k_n",
+            "config",
+        ):
             if a[field] != b[field]:
                 raise ValueError("not comparable: " + field)
         for r in (a, b):
@@ -156,7 +173,11 @@ def compare(baseline, candidate):
                 "gsm8k_errors",
             ):
                 value = r[field]
-                if not isinstance(value, (float, int)) or not math.isfinite(value) or value < 0:
+                if (
+                    not isinstance(value, (float, int))
+                    or not math.isfinite(value)
+                    or value < 0
+                ):
                     raise ValueError("invalid metric: " + field)
             if r["gsm8k_accuracy"] > 1 or not r["output_tok_s"] or not r["ttft_p95_ms"]:
                 raise ValueError("invalid measurement")
@@ -166,7 +187,9 @@ def compare(baseline, candidate):
             "TTFT p95": b["ttft_p95_ms"] > a["ttft_p95_ms"] * 1.15,
             "accuracy": b["gsm8k_accuracy"] < a["gsm8k_accuracy"] - 0.02,
         }
-        failures.extend(f"{key[0]} c={key[1]} {name}" for name, bad in checks.items() if bad)
+        failures.extend(
+            f"{key[0]} c={key[1]} {name}" for name, bad in checks.items() if bad
+        )
     return failures
 
 
@@ -184,7 +207,13 @@ def main():
     diff.add_argument("--allow-legacy", action="store_true")
     args = parser.parse_args()
     if args.action == "begin":
-        begin(args.directory, args.revision, args.tokenizer_revision, args.bench, args.quality)
+        begin(
+            args.directory,
+            args.revision,
+            args.tokenizer_revision,
+            args.bench,
+            args.quality,
+        )
     elif args.action == "finish":
         finish(args.directory)
     else:

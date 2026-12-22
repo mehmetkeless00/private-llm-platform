@@ -20,10 +20,22 @@ def main():
     for module in ("01-ollama-api", "02-vllm-benchmark", "03-rag-service"):
         lines = (ROOT / module / "requirements.lock").read_text().splitlines()
         pins = [s.strip() for s in lines if s.strip() and not s.strip().startswith("#")]
-        assert pins and all(re.fullmatch(r"[\w.-]+==[\w.+-]+", line) for line in pins), module
-    helm = ["helm", "template", "platform", str(CHART), "--namespace", "llm", "--skip-tests"]
+        assert pins and all(
+            re.fullmatch(r"[\w.-]+==[\w.+-]+", line) for line in pins
+        ), module
+    helm = [
+        "helm",
+        "template",
+        "platform",
+        str(CHART),
+        "--namespace",
+        "llm",
+        "--skip-tests",
+    ]
     objects = [d for d in yaml.safe_load_all(subprocess.check_output(helm)) if d]
-    deploy = {d["metadata"]["name"]: d["spec"] for d in objects if d["kind"] == "Deployment"}
+    deploy = {
+        d["metadata"]["name"]: d["spec"] for d in objects if d["kind"] == "Deployment"
+    }
     for name, dirname, port in [
         ("rag-service", "03-rag-service", 8001),
         ("ollama-api", "01-ollama-api", 8000),
@@ -40,10 +52,14 @@ def main():
         if name == "rag-service":
             assert spec["replicas"] == 1 and spec["strategy"]["type"] == "Recreate"
             secrets = {
-                e["name"]: e["valueFrom"]["secretKeyRef"] for e in app["env"] if "valueFrom" in e
+                e["name"]: e["valueFrom"]["secretKeyRef"]
+                for e in app["env"]
+                if "valueFrom" in e
             }
             assert secrets["RAG_API_KEYS"]["name"] != secrets["LLM_API_KEY"]["name"]
-    denied = subprocess.run(helm + ["--set", "apps.rag-service.replicas=2"], capture_output=True)
+    denied = subprocess.run(
+        helm + ["--set", "apps.rag-service.replicas=2"], capture_output=True
+    )
     assert denied.returncode != 0 and b"one writer replica" in denied.stderr
     dashboards = [
         json.loads(value)
@@ -60,9 +76,11 @@ def main():
         for group in obj["spec"]["groups"]
         for rule in group["rules"]
     ]
-    assert {"PlatformRecoveryFailed", "PlatformStorageHigh", "RagIngestionBackendErrors"} <= {
-        r.get("alert") for r in rules
-    }
+    assert {
+        "PlatformRecoveryFailed",
+        "PlatformStorageHigh",
+        "RagIngestionBackendErrors",
+    } <= {r.get("alert") for r in rules}
     dashboard = next(d for d in dashboards if d["uid"] == "rag-operations")
     assert len({p["id"] for p in dashboard["panels"]}) == 10
     for panel in dashboard["panels"]:
@@ -72,7 +90,8 @@ def main():
     assert b"rag-operations.json" not in off and b"kind: PrometheusRule" not in off
     muted = subprocess.check_output(helm + ["--set", "monitoring.alerts.enabled=false"])
     assert (
-        b"record: platform:pvc_usage_ratio" in muted and b"alert: PlatformStorageHigh" not in muted
+        b"record: platform:pvc_usage_ratio" in muted
+        and b"alert: PlatformStorageHigh" not in muted
     )
     compose = subprocess.check_output(
         ["docker", "compose", "--env-file", "/dev/null", "config", "--format", "json"],
