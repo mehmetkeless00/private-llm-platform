@@ -1,0 +1,12 @@
+{% macro logo() -%}
+<div class="brand">
+<svg width="34" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#59e6c5" d="m18 1 17 9-17 9-17-9z"/><path fill="#3dc5ac" d="m1 14 17 9 17-9v5l-17 9-17-9z"/><path fill="#288b82" d="m1 23 17 9 17-9v5l-17 8-17-8z"/></svg>
+<div>Private LLM<small>PLATFORM</small></div>
+</div>
+{%- endmacro %}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private LLM Platform</title>
+<link rel="stylesheet" href="/static/style.css">
+{% if token %}<meta name="csrf" content="{{ token }}"><script type="module" src="/static/app.js"></script>{% endif %}
+</head><body>{% block body %}{% endblock %}</body></html>

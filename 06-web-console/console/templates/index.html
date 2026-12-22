@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body %}
+<a class="skip" href="#main">Skip to content</a>
+<aside id="sidebar">
+{{ logo() }}
+<nav aria-label="Main">
+<small>Workspace</small>
+<a href="#overview" data-icon="grid">Overview</a>
+<a href="#documents" data-icon="file">Documents</a>
+<a href="#playground" data-icon="chat">RAG Playground</a>
+<a href="#citations" data-icon="quote">Citations</a>
+{% if operator %}
+<small>Analysis</small>
+<a href="#benchmarks" data-icon="chart">Benchmarks</a>
+<a href="#evaluation" data-icon="check">Evaluation</a>
+<small>Operations</small>
+<a href="{{ grafana }}/d/llm-platform" target="_blank" rel="noopener noreferrer" data-icon="pulse">Grafana</a>
+<a href="{{ grafana }}/d/rag-operations" target="_blank" rel="noopener noreferrer" data-icon="activity">RAG metrics</a>
+<a href="{{ argo }}/applications" target="_blank" rel="noopener noreferrer" data-icon="branch">Argo CD</a>
+{% endif %}
+</nav>
+<footer><span class="avatar">{{ name[0]|upper }}</span><div><b>{{ name }}</b><p>{{ "Operator" if operator else "Member" }}</p></div>
+<button class="icon" id="logout" data-icon="logout" aria-label="Sign out" title="Sign out"></button></footer>
+</aside>
+<div class="workspace">
+<header><button class="icon" id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Menu" data-icon="menu"></button>
+<span class="crumb" data-icon="layers">Workspace</span><span id="crumb"></span>
+<span class="spacer"></span>
+{% if replay %}<span class="badge amber">Demo · recorded answer</span>{% else %}<span class="badge" data-icon="lock">Private session</span>{% endif %}
+<button class="icon" id="refresh" data-icon="refresh" title="Refresh view" aria-label="Refresh view"></button>
+</header>
+<main id="main" tabindex="-1"><noscript>Enable JavaScript for this workspace.</noscript></main>
+</div>
+<dialog aria-labelledby="dialog-title"></dialog>
+{% endblock %}
