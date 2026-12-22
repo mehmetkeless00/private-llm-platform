@@ -8,19 +8,14 @@ Per question it records the answer, the cited sources and:
 - cited_gold     : at least one cited [n] points to a gold page (citation correctness)
 - gold_in_context: a gold page was among the k chunks given to the model (retrieval)
 - judge_correct  : LLM judge: same key facts as the gold answer? (answerable questions)
-- numbers_grounded: every number in the answer appears in the cited sources (faithfulness
-                   proxy without an LLM)
-Unanswerable questions are correct only if the model refuses.
-
-The judge is the same small local model (llama3.2:3b). scripts/judge_calibration.py showed
-it grades against a reference well but cannot judge faithfulness without one (it says
-"unsupported" to everything), hence the rule-based number check. Judge verdicts are also
-compared with a manual review (README). Raw output -> results/answers_<label>.json, one
-summary row -> results/answers.csv.
+- grounding: claim-level checks on the exact ordered retrieval result, including
+  unanswerable questions. A judge verdict is an AI assessment.
+Save a fresh versioned JSON run and summary CSV separately from legacy results.
 """
 
 import argparse
 import csv
+import hashlib
 import json
 import sys
 import time
@@ -36,12 +31,10 @@ from eval_retrieval import ALL_CONFIGS, is_gold, region_of_doc  # noqa: E402
 
 from app import answer as answer_mod  # noqa: E402
 from app.embeddings import Embedder  # noqa: E402
-from app.grounding import numbers_in, ungrounded_numbers  # noqa: E402, F401
+from app.grounding import metrics, validate  # noqa: E402
 from app.ingest import ingest  # noqa: E402
 from app.retrieval import Retriever  # noqa: E402
 from app.store import ChunkStore  # noqa: E402
-
-REFUSAL = "i don't know"
 
 CORRECTNESS_PROMPT = """You grade answers to questions about tenancy and property rules.
 Question: {question}
@@ -69,7 +62,8 @@ def judge(client: httpx.Client, prompt: str, yes: str) -> bool:
 
 
 def evaluate(q: dict, result: dict, hits: list[dict], client: httpx.Client) -> dict:
-    refused = REFUSAL in result["answer"].lower()
+    report = validate(result["answer"], [h["text"] for h in hits])
+    refused = report["status"] == "abstained"
     cited = [s for s in result["sources"] if s["cited"]]
     row = {
         "id": q["id"],
@@ -77,6 +71,13 @@ def evaluate(q: dict, result: dict, hits: list[dict], client: httpx.Client) -> d
         "question": q["question"],
         "gold_answer": q.get("answer"),
         "answer": result["answer"],
+        "evidence": [
+            {"chunk_id": h["chunk_id"], "sha256": hashlib.sha256(h["text"].encode()).hexdigest()}
+            for h in hits
+        ],
+        "grounding": report,
+        "ungrounded_numbers": report["unverified_numbers"],
+        "numbers_grounded": not report["unverified_numbers"],
         "refused": refused,
         "cited": [f"{s['doc_id']} p{s['page']}" for s in cited],
     }
@@ -95,10 +96,6 @@ def evaluate(q: dict, result: dict, hits: list[dict], client: httpx.Client) -> d
         ),
         "CORRECT",
     )
-    by_n = {i: h for i, h in enumerate(hits, 1)}
-    cited_text = [by_n[s["n"]]["text"] for s in cited] or [h["text"] for h in hits]
-    row["ungrounded_numbers"] = ungrounded_numbers(result["answer"], cited_text)
-    row["numbers_grounded"] = not row["ungrounded_numbers"]
     return row
 
 
@@ -116,6 +113,11 @@ def main() -> None:
     ap.add_argument("--raw", type=Path, default=ROOT / "data/raw")
     ap.add_argument("--limit", type=int, default=0, help="first N questions only (smoke test)")
     args = ap.parse_args()
+    if not args.label or Path(args.label).name != args.label:
+        ap.error("use a simple run label")
+    output = ROOT / "results" / f"answers_v2_{args.label}.json"
+    if output.exists():
+        ap.error("choose a new run label")
     cfg = {c.name: c for c in ALL_CONFIGS}[args.retrieval]
 
     questions = [json.loads(line) for line in args.questions.read_text().splitlines() if line]
@@ -158,16 +160,16 @@ def main() -> None:
         "gold_in_context": rate(ans, "gold_in_context"),
         "cited_gold": rate(ans, "cited_gold"),
         "numbers_grounded": rate(answered, "numbers_grounded"),
+        **metrics([claim for r in rows for claim in r["grounding"]["claims"]]),
         "unanswerable": len(unans),
         "refused_unanswerable": rate(unans, "refused"),
         "s_per_question": round((time.perf_counter() - t0) / len(rows), 1),
     }
     results = ROOT / "results"
     results.mkdir(exist_ok=True)
-    (results / f"answers_{args.label}.json").write_text(
-        json.dumps({"summary": summary, "rows": rows}, indent=2, ensure_ascii=False)
-    )
-    table = results / "answers.csv"
+    with output.open("x") as f:
+        json.dump({"summary": summary, "rows": rows}, f, indent=2, ensure_ascii=False)
+    table = results / "answers_v2.csv"
     new = not table.exists()
     with table.open("a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(summary))

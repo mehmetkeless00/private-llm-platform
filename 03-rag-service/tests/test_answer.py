@@ -33,7 +33,9 @@ def test_answer_marks_cited_sources():
 
 
 def test_no_hits_means_no_llm_call():
-    assert answer("Anything?", []) == {
+    result = answer("Anything?", [])
+    assert result.pop("grounding")["status"] == "abstained"
+    assert result == {
         "answer": "I don't know based on the documents.",
         "sources": [],
         "unverified_numbers": [],
@@ -53,8 +55,8 @@ def test_answer_flags_invented_numbers():
     out = answer(
         "Stamp duty on a £2 million home?", hits, client=httpx.Client(base_url="http://ollama")
     )
-    # "2" comes from the question, so only the model's own figures are flagged.
-    assert out["unverified_numbers"] == ["12", "240000"]
+    # The question is never a source of evidence.
+    assert out["unverified_numbers"] == ["12", "2", "240000"]
 
 
 @respx.mock

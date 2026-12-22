@@ -526,3 +526,19 @@ def test_timed_out_publish_landing_during_delete(api, store, monkeypatch):
         assert response.status_code == 503
         assert c.delete("/documents/rules", headers=auth()).status_code == 204
         assert c.get("/documents", headers=auth()).json() == []
+
+
+@pytest.mark.parametrize("other", ["bob-test", "south-test"])
+@pytest.mark.parametrize("mode", ["dense", "bm25", "hybrid"])
+def test_citation_evidence_is_owner_scoped(api, monkeypatch, other, mode):
+    monkeypatch.setattr(main.answer_mod, "generate", lambda *args: "Rent is 500 [1].")
+    with api(mode) as c:
+        assert upload(c, b"Rent is 500.").status_code == 201
+        assert upload(c, b"Rent is 300.", key=other).status_code == 201
+        own = ask(c).json()["grounding"]
+        assert own["status"] == "supported"
+        assert not own["claims"][0]["conflicting_sources"]
+        foreign = ask(c, other, question="Is rent 500?", owner_id="alice", tenant_id="north").json()
+        assert foreign["grounding"]["status"] == "needs_review"
+        assert foreign["unverified_numbers"] == ["500"]
+        assert foreign["grounding"]["claims"][0]["supported_by"] == []
