@@ -24,6 +24,40 @@ which do not install sensibly on the 8 GB Mac, so they could not be dry-run befo
 for GPU time. Our scripts only need `httpx` + `tokenizers` and run unchanged against Ollama
 and vLLM. If time allows on the GPU day, `vllm bench serve` is run once as a cross-check.
 
+## Reproduction and regression checks
+
+Each driver invocation creates a **new** OUT directory (default outputs/run-UTC-PID).
+Existing directories are refused so failed runs cannot reuse historical scores.
+Use a Python 3.12 client environment. `requirements.lock` records the local Apple
+Silicon client versions. The GPU server is a separate environment. Keep the exact
+server image digest with the run and record GPU, driver and runtime versions.
+The historical T4 results predate these manifests and have no verified weight revision.
+
+For a pinned GPU run set `STRICT_REPRO=1`, `TOKENIZER_REVISION` for the fixed
+Qwen/Qwen2.5-7B-Instruct prompt generator, and one lowercase 40-hex HF commit
+per selected model in `REVISION_awq`, `REVISION_gptq`, `REVISION_fp16`,
+`REVISION_bf16` or `REVISION_fp8`. Run `OUT=outputs/base ./run_all.sh awq`
+then use a new path for another run. The server receives the model revision.
+Unpinned exploratory runs and Ollama dry runs are excluded from strict comparisons.
+
+Every variant produces manifest.json (seed, revisions, flags, dependency versions,
+GPU, Git HEAD where available, script and GSM8K hashes) and complete.json binding
+benchmark and quality outputs. Keep raw logs private. No token is needed by the
+comparison tool.
+
+```bash
+python -m unittest -v test_experiment
+python experiment.py compare outputs/base outputs/candidate
+```
+
+Comparison requires matching workload, hardware metadata and model settings.
+Errors, over 10% throughput loss, over 15% TTFT p95 increase or over two percentage
+points GSM8K loss fail the check. Missing or altered data fails closed. Repeat
+noisy trials on the same hardware before drawing conclusions. Use `--allow-legacy`
+only for exploratory inspection of historical files with missing provenance.
+The tests include injected regressions and offline inspection of the 12 recorded
+T4 rows. No new hardware measurements are implied.
+
 ## Laptop dry run
 
 ```bash
@@ -31,8 +65,8 @@ cd 02-vllm-benchmark
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ollama pull llama3.2:1b
-DRY_RUN=1 PYTHON=.venv/bin/python ./run_all.sh     # → results-dryrun/ (git-ignored)
-python plot.py --results results-dryrun
+OUT=outputs/laptop-01 DRY_RUN=1 PYTHON=.venv/bin/python ./run_all.sh
+python plot.py --results outputs/laptop-01
 ```
 
 ## Free run on Kaggle (what produced the results below)
@@ -50,8 +84,7 @@ git clone <this repo> && cd private-llm-platform/02-vllm-benchmark
 pip install httpx tokenizers        # usually already present in the vLLM image
 export HF_TOKEN=...                 # from RunPod Secrets
 ./run_all.sh                        # awq → gptq → bf16;  ./run_all.sh fp8  for the bonus
-# copy results/ to the laptop, then TERMINATE THE POD; plot on the laptop:
-python plot.py && python report.py
+# Copy the new run directory to the laptop before terminating the pod.
 ```
 
 ## Results (Kaggle T4, Qwen2.5-3B-Instruct)

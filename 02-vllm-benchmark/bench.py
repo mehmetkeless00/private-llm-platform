@@ -73,7 +73,7 @@ async def one_request(client: httpx.AsyncClient, args, prompt: str) -> Result:
     try:
         async with client.stream("POST", "/v1/completions", json=body) as r:
             if r.status_code != 200:
-                res.error = f"HTTP {r.status_code}: {(await r.aread())[:200]!r}"
+                res.error = f"HTTP {r.status_code}"
                 res.e2e = time.perf_counter() - start
                 return res
             async for line in r.aiter_lines():
@@ -178,6 +178,7 @@ async def main() -> None:
         "--label", required=True, help="variant name, e.g. awq / gptq / bf16"
     )
     ap.add_argument("--api-key", default="")
+    ap.add_argument("--tokenizer-revision", default="main")
     ap.add_argument("--tokenizer", default="Qwen/Qwen2.5-7B-Instruct")
     ap.add_argument("--concurrency", default="1,8,32,64")
     ap.add_argument("--input-len", type=int, default=512)
@@ -189,7 +190,9 @@ async def main() -> None:
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
 
-    tokenizer = Tokenizer.from_pretrained(args.tokenizer)
+    tokenizer = Tokenizer.from_pretrained(
+        args.tokenizer, revision=args.tokenizer_revision
+    )
     out_dir = Path(args.out) / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
 

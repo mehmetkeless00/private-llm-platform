@@ -5,8 +5,8 @@ answers with citations, and retrieval/answer evaluation.
 
 Status: working API (upload, list, delete, ask with cited answers). Measured on an eval
 set of 54 questions (48 answerable, 6 unanswerable) over 27 documents: hybrid search + a
-jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and manually checked answer
-accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs with one command: `docker compose up` (API + Qdrant; Ollama stays on the host).
+jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and Claude-assessed answer
+accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Set up an API key before starting Compose (Ollama stays on the host).
 
 ## Architecture
 
@@ -36,6 +36,62 @@ accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs wi
 - **Region filter:** documents carry an optional `region` (`uk`, `au-nsw`, ...); place names
   in the question limit the search to those regions plus documents without a region.
 
+## Private documents
+
+Every document belongs to one **tenant and owner**. Upload, replace, list, ask and delete
+require an `Authorization: Bearer` header. The server reads `RAG_API_KEYS` at startup as
+comma-separated `tenant:owner:token` bindings. Use stable IDs (1–64 letters, digits, underscores
+or hyphens) and an independent random 32-byte hex token per client. Never reuse an identity
+for a different person. Multiple tokens can map to the same identity during rotation.
+Restart the process after changing bindings. Duplicate tokens or malformed bindings stop
+startup. Missing configuration disables private requests. Keep the outbound `LLM_API_KEY`
+separate. Use TLS outside a trusted local network.
+
+Generate a local binding in the shell before either quickstart. Preserve the same owner
+when rotating a key. Only give the client its own token.
+
+```bash
+export RAG_API_KEY="$(openssl rand -hex 32)"
+export RAG_API_KEYS="local:operator:$RAG_API_KEY"
+rag_curl() { printf 'Authorization: Bearer %s\n' "$RAG_API_KEY" | curl -H @- "$@"; }
+```
+
+Client-supplied tenant and owner fields have no authority. Different owners can reuse the
+same document ID independently, including within a tenant. An unknown or inaccessible
+document returns 404 on targeted ask/delete. An unscoped question with no documents returns
+409. Invalid credentials return 401. Probes and aggregate metrics remain internal and public
+to their network. Keep direct Qdrant access restricted to trusted operators.
+
+### Storage and recovery
+
+The API uses a new Qdrant collection, `rag_private_v1`. Legacy `chunks` data remains
+untouched. Back it up, determine ownership and re-upload originals with the intended
+owner's key. Never assign unlabelled records to the first caller. Offline evaluation
+and the direct ingestion CLI have a separate scope and cannot populate API users.
+
+Run **one process and one replica** with Qdrant 1.20.3 and the locked client.
+Ingestion writes an invisible version in batches of 32 and checks the exact count.
+One conditional manifest write publishes the complete version. Dense search and BM25
+only use active versions in the authenticated namespace. The two most recently used
+identities can keep BM25 indexes in RAM. A manifest change triggers a rebuild.
+A delete removes the manifest before cleaning up vectors.
+
+If a write returns 503, a lost acknowledgement may mean publication already succeeded.
+Check the document and retry the same content under the same ID. The next successful
+replacement removes inactive versions for that ID. A crash or failed cleanup can leave
+unreachable chunks or pending markers on disk. Monitor storage and retain backups.
+Deletion removes API access immediately on success, without guaranteeing physical erasure.
+
+### Resource limits
+
+One concurrent upload per process (429 while busy), one file per request, four form
+fields up to 1 KiB each. The request budget is 20 MiB plus 64 KiB of multipart overhead.
+Files are limited to 20 MiB, with a 2,000,000-byte limit for text and HTML.
+Each document can contain up to 300 pages/sections, 500,000 extracted characters,
+512 chunks and 8,192 characters per chunk. Each owner can have 4,096 active chunks.
+Exceeding size or chunk budgets returns 413. Unreadable PDFs and documents without text
+return 422. These limits do not sandbox the PDF parser. Use trusted uploads only.
+
 ## API
 
 | Method | Path | What it does |
@@ -43,11 +99,15 @@ accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs wi
 | `POST` | `/documents` | Multipart upload (`file`, optional `doc_id`, optional `region` like `uk`, `nz`, `au-nsw`): .pdf/.html/.txt/.md → chunks → Qdrant. Re-upload replaces. 415 bad type, 413 > 20 MB |
 | `GET` | `/documents` | `[{doc_id, chunks}]` |
 | `DELETE` | `/documents/{doc_id}` | 204, or 404 if unknown |
-| `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}], unverified_numbers}`; 409 if no documents |
-| `GET` | `/health` | `{status, chunks}`; 503 if Qdrant does not answer (used by the Docker health check) |
+| `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}], unverified_numbers, grounding}`; 409 if no documents |
+| `GET` | `/health` | `{status}`; 503 if Qdrant does not answer (used by the Docker health check) |
 
-`unverified_numbers`: numbers in the answer that are in neither the cited sources nor the
-question (a hallucination warning, see [Refusing unanswerable questions](#refusing-unanswerable-questions-day-6)).
+`grounding.status` is `supported`, `needs_review` or `abstained`. Treat this as an
+English heuristic warning. The service returns the original generated answer.
+`sources[].cited` means the answer references that index, even if it fails validation.
+`unverified_numbers` collects the normalized digit values from claims with no supporting
+link. A conflict or an invalid extra reference may need review even when this list is empty.
+See [citation checks and review](#citation-checks-and-review).
 
 LLM/embedding backend errors map like in `01-ollama-api`: 503 unreachable, 504 timeout,
 502 bad response. Qdrant errors give 503 `vector store unavailable` instead of a 500.
@@ -58,9 +118,9 @@ uploaded without a region always match) and `+rerank` (cross-encoder, needs
 `pip install -e ".[rerank]"`, ~80 MB model download on first start).
 
 ```bash
-uvicorn app.main:app --port 8001          # Qdrant on disk in ./qdrant_data (git-ignored)
-curl -F file=@guide.pdf localhost:8001/documents
-curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
+uvicorn app.main:app --port 8001          # run curl in a second configured shell
+rag_curl -F file=@guide.pdf localhost:8001/documents
+rag_curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
      -d '{"question": "Can my landlord increase the rent twice a year?"}'
 ```
 
@@ -79,7 +139,7 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `app/ingest.py` | Pipeline: file → pages → chunks → vectors → Qdrant |
 | `app/answer.py` | Numbered sources → prompt → llama3.2:3b → answer with `[n]` citations |
 | `app/main.py` | FastAPI app (endpoints above) |
-| `app/grounding.py` | Numbers in the answer missing from its cited sources (`unverified_numbers`) |
+| `app/grounding.py` | Claim segmentation, citation checks, quantities, conflicts and metrics |
 | `app/retrieval.py` | `Retriever`: question → chunks for every option (dense / bm25 / hybrid with RRF, region filter, rerank). Used by the API and the eval scripts |
 | `app/bm25.py` | In-memory BM25 keyword index over chunk texts |
 | `app/regions.py` | Place names in a question → allowed regions (rules, no model) |
@@ -94,11 +154,12 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `scripts/ingest_file.py` | Ingest local PDFs, print top-k chunks for questions (`-q`), `--answer` for a cited answer |
 | `scripts/download_corpus.py` | Download the documents listed in `../CORPUS.md` into `data/raw/` (git-ignored) + `manifest.json` |
 | `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set for each retrieval config → hit@k, MRR → `results/retrieval*.{csv,json}` |
-| `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, number grounding → `results/answers*.{csv,json}` |
+| `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, claim checks → `results/answers_v2_<label>.json` and `results/answers_v2.csv` |
 | `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
 | `scripts/eval_threshold.py` | Best-match scores (dense, reranker) for answerable vs unanswerable questions → `results/threshold.json` |
-| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + manual review, no new LLM calls |
-| `data/eval/manual_review.json` | Manual correctness review of every saved answer (the wrong ones, with reasons) |
+| `scripts/rescore_answers.py` | Read-only replay of ordered, hash-checked v2 evidence |
+| `scripts/grounding_eval.py` | Paired comparison and blinded review of `data/eval/grounding_cases.jsonl` |
+| `data/eval/manual_review.json` | Claude assessment of every saved answer (the wrong ones, with reasons) |
 | `data/eval/questions.jsonl` | Eval set: 48 answerable + 6 unanswerable questions with gold document + pages |
 
 ## Run
@@ -109,30 +170,57 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ollama pull nomic-embed-text
 python scripts/qdrant_demo.py      # Qdrant in-process, no Docker needed
-pytest && ruff check .            # 66 tests, no Ollama needed (fake embedder, mocked LLM)
+pytest && ruff check .            # no Ollama needed (fake embedder, mocked LLM)
 ```
 
 `QDRANT_URL=http://localhost:6333` uses a Qdrant server instead of the in-process store.
 `EMBED_MODEL=bge-m3` switches the embedding model (multilingual, 1024 dims).
 
+## Isolated failure recovery tests
+
+The default pytest run uses in-process storage. To exercise Qdrant REST and persistence,
+run from this directory with a local Docker context and the pinned image already cached.
+
+```bash
+.venv/bin/python -B -m pytest -q -s -p no:cacheprovider --qdrant-docker colima
+# Add --replay-corpus for the optional 27-document migration rehearsal and timings.
+```
+
+The fixture creates one dedicated network, an anonymous storage volume and a container
+with a random loopback port, 1 CPU and 512 MiB. It ignores the normal application store.
+The suite restarts, kills and pauses only this test container and removes its resources
+on teardown. Run serially. No Ollama, GPU, model downloads or real client keys are needed.
+Delayed publication and deletion tests hold back client calls and replay them against
+the store. The interrupted batch tests stop or pause the server after a confirmed write.
+
+The optional rehearsal requires the 27 cached public files and their download manifest.
+It checks the repository allowlist and SHA-256 values, uploads originals as a test owner,
+compares content, version and region after restart, then repeats one upload. It never
+opens a live legacy collection. For real migrations, first back up the source, confirm
+the owner and region for each document, use that owner's key, validate counts and
+citations, and retain the original data until review is complete.
+
+Timings measure Retriever.search with deterministic 8-dimensional embeddings, k=4 and
+region filtering. The first query is separate from the 48 answerable questions.
+Memory snapshots cover the pytest process and Docker stats at each stage. Neither is a
+peak memory measurement.
+
 ## Run with Docker Compose
 
 Needs Docker (here: Colima, `colima start --cpu 2 --memory 2`) and Ollama on the host with
-both models pulled. From a clean checkout:
+both models pulled. Set the shell variables and helper in [Private documents](#private-documents) first.
 
 ```bash
 cd 03-rag-service
 ollama pull llama3.2:3b && ollama pull nomic-embed-text
-cp .env.example .env                     # optional: every value has a default
 docker compose up -d --build             # first build ~2 min, then seconds
 docker compose ps                        # both services "healthy"
 python scripts/smoke_test.py             # upload -> ask -> check -> clean up, prints PASS
-curl -F file=@guide.pdf -F region=uk localhost:8001/documents
+rag_curl -F file=@guide.pdf -F region=uk localhost:8001/documents
 docker compose down                      # keeps the Qdrant volume; add -v to delete it
 ```
 
-Qdrant's dashboard is at http://localhost:6333/dashboard. Both ports bind to `127.0.0.1`
-only: there is no authentication yet (that comes with the gateway in `05-platform`).
+Only the authenticated API is published on loopback. Compose keeps Qdrant on its internal network.
 `EXTRAS=rerank` in `.env` + `RETRIEVAL=hybrid+region+rerank` builds the image with the
 reranker; its model download is kept in the `model_cache` volume.
 
@@ -176,7 +264,7 @@ python scripts/eval_retrieval.py --label main          # 12 retrieval configs, ~
 python scripts/eval_answers.py --label hybrid-region-k4 --retrieval hybrid+region  # ~8 min
 ```
 
-**Eval set** (`data/eval/questions.jsonl`): 48 answerable questions written by hand from
+**Eval set** (`data/eval/questions.jsonl`): 48 answerable questions based on
 the downloaded documents (England 20, US 8, Australia 11, New Zealand 9),
 each naming its jurisdiction and with a gold `doc_id` + page list. When the
 same fact is stated in several documents (e.g. the tenant and the landlord guide to the
@@ -260,16 +348,17 @@ uploaded without a region so that it matches every question.
 ### Answer quality (Day 4)
 
 Full pipeline (retrieve → llama3.2:3b → cited answer) on all 54 questions
-(`results/answers*.json`). Every answer was also read and checked by hand
-(`data/eval/manual_review.json`).
+(`results/answers*.json`). Claude assessed the saved answers
+(`data/eval/manual_review.json`). Historical `manual_correct` fields record AI assessments.
+Independent human validation is pending.
 
 | | dense, k=4 | hybrid+region, k=4 | hybrid+region, k=8 |
 |---|---|---|---|
-| **Correct (manual review)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
+| **Correct (Claude review)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
 | Correct (LLM judge) | 58.3% | 68.8% | 77.1% |
 | Gold page in the prompt | 89.6% | 100% | 100% |
 | Cited a gold page | 79.2% | 91.7% | 95.8% |
-| Numbers grounded in cited sources | 87.5% | 95.8% | 97.9% |
+| Numbers grounded (historical check) | 87.5% | 95.8% | 97.9% |
 | Unanswerable → "I don't know" | 5/6 | 5/6 | 5/6 |
 | Over-refusal (answerable → "I don't know") | 0% | 0% | 0% |
 | Seconds per question (laptop) | 6.2 | 7.0 | 10.2 |
@@ -294,20 +383,19 @@ Findings:
 
 **Can a 3B model be the judge?** (`scripts/judge_calibration.py`)
 
-- **With a reference answer: usable but strict.** 7/8 on hand-labelled pairs. On the real
-  runs it agreed with the manual review 71-81% of the time, never passed a wrong answer
+- **With a reference answer: usable but strict.** 7/8 on calibration pairs. On the real
+  runs it agreed with the Claude review 71-81% of the time, never passed a wrong answer
   (0 false passes) but failed 9-14 correct ones (e.g. "within 10 days" vs gold "Within 10
   days" with extra wording). It underestimates accuracy by ~20-30 points but ranks the
-  three runs in the same order as the manual review.
+  three runs in the same order as the Claude review.
 - **Faithfulness without a reference: unusable.** Asked three different ways ("supported?",
   "same thing?", "anything not in the source?"), it gave the same verdict to all 6 pairs
-  (3/6 = always-negative). So faithfulness is checked with a rule instead: every number in
-  the answer must appear in the cited chunks. It caught one real invented number (NSW "24
+  (3/6 = always-negative). The historical number check looked for digits in pooled source texts. It caught one real invented number (NSW "24
   hours") and several right-number-wrong-citation cases; it is blind to wrong claims
   without numbers and flags law names like "Act 2019".
 - Lesson: grading *against a reference* is a much easier task than judging *faithfulness*,
   and a small judge must be calibrated before its numbers mean anything. A larger judge
-  model (on the GPU day) is the fix; the manual review stays the ground truth here.
+  model (on the GPU day) is the fix; the Claude review is a provisional AI assessment.
 
 ### Refusing unanswerable questions (Day 6)
 
@@ -327,13 +415,137 @@ stamp duty ("a tax on homes costing more than £125,000"), they just do not cont
 asked for. A threshold measures "is the topic here?", not "is the answer here?". With 48
 answerable questions the dense margin (0.68 vs 0.707) is also too thin to trust.
 
-**Shipped instead: an answer-side check.** The number-grounding check from the answer eval
-now runs in `/ask` (`app/grounding.py`): numbers that appear in neither the cited sources
-nor the question are returned as `unverified_numbers`. On the real pipeline it flags the
-stamp-duty answers (`"12", "240000"` in the k=8 run; `"0", "125000"` in a UK-only run,
-where £125,000 is real but comes from a source the answer did not cite) and stays empty on
-correct answers, except for law years such as "Tenant Fees Act 2019". It is a warning
-for the UI ("check this figure"), not a refusal, because of those false alarms.
+The first answer-side check pooled cited chunks, fell back to all retrieved chunks
+and accepted numbers from the question. The current checks below replace that behavior.
+
+## Citation checks and review
+
+The API and evaluation use `app.grounding.validate` with the answer and the ordered
+texts in that request's retrieval result. The validator has no database access. Only
+a valid one-based `[n]` can provide support. User questions and uncited chunks cannot
+supply missing evidence. A conflicting retrieved passage can trigger a warning.
+Each entry of `grounding.claims` records the segment, valid references, malformed or
+out-of-range tags, absence of a valid citation, supporting and conflicting source
+indices and unverified numbers. The exact refusal has no claims. Empty output needs review.
+
+English punctuation and conjunctions split claims. A trailing reference may cover
+coordinated clauses. Checks use ordered content words, negation, selected qualifiers
+and ordered quantities including common currencies, periods and units. A claim needs
+support from each cited chunk separately. Conflicts look for identical term sets with
+opposite polarity or incompatible single quantities. These rules miss some restrictions,
+role changes, modality, written-out numbers and contradictions. Paraphrases, valid
+conversions, clauses split across chunks and additional context can cause false alarms.
+
+`grounding.metrics` uses these ratios, pooled over all claims in offline reports.
+A zero denominator yields JSON `null`. A repeated tag counts once per claim.
+
+- Citation precision divides supported claim–citation links by all links, including invalid tags.
+- Citation recall divides claims with a supporting link by all claims.
+- Citation coverage divides claims with any valid reference by all claims.
+
+A supported link still counts when another source conflicts. These ratios describe
+the validator's decisions. Human judgments of individual links are unavailable.
+
+### Model-free comparison and the Phase 2 baseline
+
+The commands below run the working tree. The two original split names are preserved
+for historical comparisons. **All 60 cases are development data as of Phase 2.2.**
+This includes g53 and g58, now regression tests. For the separate blinded evaluation
+see the [local review guide in Turkish](data/review/README.md).
+
+From this module with the existing environment activated, run
+
+```bash
+python scripts/grounding_eval.py
+python scripts/grounding_eval.py --split development
+python scripts/grounding_eval.py --split additional
+```
+
+The [Phase 2 snapshot](results/grounding_phase2.json) records the case file digest and all three comparisons.
+Both methods see the same saved questions, answers and ordered sources. A positive
+prediction means a numeric warning at `4b39ee6` or a Phase 2 `needs_review` decision.
+The scope of the warning expanded. **All 60 expectations are AI-generated.** The first
+40 informed implementation. The additional 20 were written after the rules and evaluated
+separately. Both are synthetic and share the author's assumptions.
+
+| Set | Detector | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Development (40) | Legacy | 2 | 1 | 20 | 17 | 66.67% | 9.09% | 16.00% |
+| Development (40) | Phase 2 | 22 | 4 | 0 | 14 | 84.62% | 100% | 91.67% |
+| Additional (20) | Legacy | 0 | 1 | 11 | 8 | 0% | 0% | 0% |
+| Additional (20) | Phase 2 | 9 | 2 | 2 | 7 | 81.82% | 81.82% | 81.82% |
+| All (60) | Legacy | 2 | 2 | 31 | 25 | 50.00% | 6.06% | 10.81% |
+| All (60) | Phase 2 | 31 | 6 | 2 | 21 | 83.78% | 93.94% | 88.57% |
+
+Across these deliberately mixed examples, citation precision was 35/70, recall
+34/68 and coverage 63/68. Legacy code had no claim-link metrics. Cases g53 and g58
+slipped through by dropping a restriction and changing permission into obligation.
+Cases g15–g18, g41 and g45 triggered false alarms. These figures measure a warning
+detector on constructed cases. They cannot estimate live model quality.
+
+### Phase 2.2 development comparison
+
+The [new snapshot](results/grounding_phase2_2.json) uses the same input digest as
+[Phase 2](results/grounding_phase2.json) at `e2f3ee6`. The development set retains
+its original AI labels including disputed cases. Both comparisons use a warning as
+the positive class.
+
+| Detector on all 60 | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Phase 2 | 31 | 6 | 2 | 21 | 83.78% | 93.94% | 88.57% |
+| Phase 2.2 | 33 | 5 | 0 | 22 | 86.84% | 100% | 92.96% |
+
+The rules now flag g53 and g58. Duration conversion and a leading affirmation
+resolve g16 and g17. The new warning on g07 counts as a false positive because its
+synthetic label accepts omission of a residents-only restriction. g15, g18, g41 and
+g45 still trigger false alarms. Under the stricter checks, supported links fell to
+34/70 and supported claims to 33/68. Coverage remains 63/68. These counts describe
+decisions on deliberately mixed development inputs. They cannot measure accuracy
+on unseen model answers.
+
+The English rules distinguish permission, obligation and recommendation. They retain
+selected temporal and conditional qualifiers, negation positions and inclusive or
+strict bounds. Exact duration conversion uses minutes through weeks, separately
+months and years. The parser handles number words zero to twelve for durations and
+a narrow two-subject pattern with “respectively”. It does not infer exchange rates,
+variable month lengths, business calendars or general legal equivalence. Ambiguous
+dates, exceptions spanning sentences, nested negation and long paraphrases remain hard.
+
+### Independent human review
+
+Run `python scripts/human_review.py review r1` from this module with its environment
+activated. The [review protocol](data/review/README.md) describes the five dimensions,
+resuming and exporting results. `data/review/cases.jsonl` has 50 new AI-authored
+questions and candidate answers on distinct public pages, plus a separate historical
+sample of 20 real saved answers. No human labels are bundled. The latter sample tests
+page-level support only. Original ordered chunks were unavailable. Keep both cohorts
+out of development, model prompts, tuning and regression fixtures.
+
+### Optional re-review of the synthetic development set
+
+```bash
+mkdir -p outputs
+python scripts/grounding_eval.py --export outputs/review.jsonl
+# After a reviewer fills out the file
+python scripts/grounding_eval.py --reviews outputs/review.jsonl
+```
+
+Export creates a new shuffled JSONL file without predictions or expectations. Give the
+reviewer only that file. Keep the IDs, questions, answers and ordered sources unchanged.
+Read each claim against its own cited passage. Check parties, roles, time, scope, units,
+negation and conflicts. Mark `supported` only if every claim is supported and all links
+are valid and relevant. Otherwise mark `needs_review` and identify the problem and source
+in `reason`. Use `uncertain` for ambiguous cases and resolve disagreements separately.
+Set `reviewer` to a reviewer alias and `attested` to true only after personal review.
+The importer checks the evidence and requires an explicit decision, reason and attestation.
+It excludes uncertain and unreviewed items and never fills gaps with synthetic labels.
+Attestation is self-reported. Reviewer identity cannot be verified by this tool.
+
+For a fresh full pipeline run use a unique `--label` with `scripts/eval_answers.py`.
+It requires the local model backend. Replay with
+`python scripts/rescore_answers.py results/answers_v2_LABEL.json` using the same raw corpus.
+Ordered chunk IDs and SHA-256 digests bind the evidence. Legacy page labels lack these
+details, so replay rejects those runs and leaves historical files intact.
 
 ## Findings so far
 
@@ -345,3 +557,30 @@ for the UI ("check this figure"), not a refusal, because of those false alarms.
 - Prompt strictness matters: a strict "only answer from sources" prompt made the 3B model
   refuse a question that needed one inference step ("once per year" → "no"). Allowing simple
   inference fixed it while the out-of-document question was still refused.
+
+For private collection backups and verified restore see the [recovery runbook](../05-platform/RECOVERY.md).
+
+### Operational metrics
+
+`/metrics` exposes `rag_grounding_checks_total` by fixed verdict,
+`rag_invalid_citations_total`, `rag_unsupported_claims_total`,
+`rag_conflicting_claims_total`, `rag_grounding_duration_seconds` and
+`rag_ingestion_failures_total` by rejected/backend response. An unsupported
+claim has zero supporting links. A claim may trigger multiple counters.
+The retrieval stage remains in `rag_stage_duration_seconds`. Validation time is
+included in the generation stage, so do not add it twice. Restrict metrics to
+the monitoring network. See [platform monitoring](../05-platform/README.md#day-4-monitoring).
+
+### Console contracts
+
+Authenticated callers may opt into `GET /documents?versions=true`. This returns
+`{retrieval, documents: [{doc_id, chunks, version}]}`. The original list shape
+remains the default. Send `If-None-Match: *` for create-only uploads or
+`If-Match: "<version>"` for a conditional replacement or deletion. A stale
+version returns 412. Unconditional API requests retain their original behavior.
+
+Each /ask source includes a version and an opaque evidence_id. Authenticated
+`GET /evidence/{evidence_id}` returns the active chunk text, doc_id, page,
+region and version. Foreign, deleted and superseded evidence returns 404.
+The service stores extracted passages, not the original PDF. Use the same
+service identity throughout. See [the console](../06-web-console/README.md).

@@ -1,0 +1,27 @@
+name: private-console
+services:
+  console:
+    build:
+      context: ..
+      dockerfile: 06-web-console/Dockerfile
+    ports: ["127.0.0.1:8088:8088"]
+    environment:
+      CONSOLE_ACCOUNTS: /run/secrets/accounts
+      CONSOLE_ORIGIN: http://127.0.0.1:8088
+      RAG_URL: ${RAG_URL:-http://host.docker.internal:8001}
+      CHAT_URL: ${CHAT_URL:-http://host.docker.internal:8000}
+    secrets: [accounts]
+    user: "${CONSOLE_UID:-10001}:${CONSOLE_GID:-10001}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8088/live', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+secrets:
+  accounts:
+    file: ${CONSOLE_ACCOUNTS:?Set CONSOLE_ACCOUNTS to a private accounts file outside the checkout}

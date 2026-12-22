@@ -44,6 +44,10 @@ spec:
     matchLabels: {app.kubernetes.io/name: ollama-api}
   policyTypes: [Ingress, Egress]
   ingress:
+    {{- if (index $.Values.apps "web-console").enabled }}
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: web-console, app.kubernetes.io/instance: {{ $.Release.Name }}}}}]
+      ports: [{port: http}]
+    {{- end }}
     - from: [{{ toJson $monitoring }}]
       ports: [{port: http}]
   egress:
@@ -62,6 +66,10 @@ spec:
     matchLabels: {app.kubernetes.io/name: rag-service}
   policyTypes: [Ingress, Egress]
   ingress:
+    {{- if (index $.Values.apps "web-console").enabled }}
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: web-console, app.kubernetes.io/instance: {{ $.Release.Name }}}}}]
+      ports: [{port: http}]
+    {{- end }}
     - from: [{{ toJson $monitoring }}]
       ports: [{port: http}]
   egress:
@@ -71,6 +79,24 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .gatewayNamespace }}}}
           podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
       ports: [{protocol: TCP, port: 4000}]
+{{- end }}
+{{- if (index $.Values.apps "web-console").enabled }}
+---
+# Local port-forward only. DNS is covered by allow-dns.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-console
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: web-console, app.kubernetes.io/instance: {{ $.Release.Name }}}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    {{- range $api := list "rag-service" "ollama-api" }}
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: {{ $api }}, app.kubernetes.io/instance: {{ $.Release.Name }}}}}]
+      ports: [{protocol: TCP, port: http}]
+    {{- end }}
 {{- end }}
 {{- if $.Values.qdrant.enabled }}
 ---

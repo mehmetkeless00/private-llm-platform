@@ -30,9 +30,10 @@ bash 05-platform/scripts/demo.sh rag
 
 The answer (60 days' written notice) cites the NSW standard tenancy agreement, page 7.
 Retrieval is hybrid (BM25 + vectors) with a jurisdiction filter: the main failure before
-was answering an NSW question from a Victoria guide. On the 54-question eval set, correct
-answers went from 87.5% to 93.8%. Every number in the answer is checked against the cited
-text; here "2010" (the Act's year) is flagged because the cited chunk does not contain it.
+was answering an NSW question from a Victoria guide. In the historical 54-question evaluation, Claude (AI) rated 87.5% and
+93.8% of the 48 answerable cases correct. Local source now reports claim-level citation
+warnings. Older images may lack this status. Inspect the cited passage before relying
+on a figure, including years in Act names.
 The model call goes through the gateway on the RAG service's own key, so it is rate
 limited and shows up in the spend log.
 

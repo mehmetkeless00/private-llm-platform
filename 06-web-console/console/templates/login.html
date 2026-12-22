@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="login"><form class="panel stack" method="post" action="/login">
+{{ logo() }}
+<h1>Sign in</h1>
+<p>Use your console account to access the workspace.</p>
+{% if replay %}<span class="badge amber">Isolated demo · recorded answer</span>{% endif %}
+<label>Username<input name="name" autocomplete="username" required maxlength="40"></label>
+<label>Passphrase<input type="password" name="password" autocomplete="current-password" required></label>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<button class="primary">Sign in</button>
+</form></main>
+{% endblock %}

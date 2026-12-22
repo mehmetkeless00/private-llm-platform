@@ -29,13 +29,27 @@ macOS host (8 GB)
 The models stay on the host: Docker on macOS has no GPU, so pods call Ollama through the
 `ollama` Service. On a GPU cluster the same Service name would front a vLLM Deployment.
 
+## Private RAG release
+
+The chart requires a single RAG writer with a Recreate rollout. Bootstrap creates
+`llm/rag-api-keys` with the incoming `RAG_API_KEYS` binding for `demo:operator`.
+Keep a dedicated demo identity for the walkthrough and E2E scripts. Production users
+need individual bindings. Rotate the Secret and recreate the RAG pod to reload keys.
+The outgoing LiteLLM key is separate.
+
+Before rollout, build the reviewed code and promote its image SHA in `values.yaml`.
+The existing pinned image predates RAG authorization. Setting the Secret alone
+cannot enable protection in that image. The E2E test now checks for 401 before upload.
+Re-upload demo documents under the demo identity after migration. See
+[private document storage and limits](../03-rag-service/README.md#private-documents).
+
 ## Setup
 
 ```bash
 export PATH=/opt/homebrew/bin:$PATH            # brew tools are not on Claude's shell PATH
 brew install colima docker k3d kubectl helm gh # once
 bash 05-platform/scripts/up.sh                 # from zero to everything Synced/Healthy
-bash 05-platform/scripts/e2e.sh                # end-to-end check, 8 steps
+bash 05-platform/scripts/e2e.sh                # end-to-end check, including RAG auth
 bash 05-platform/scripts/demo.sh               # screenshot-ready output per demo screen (DEMO.md)
 ```
 
@@ -225,10 +239,26 @@ one Alertmanager, Prometheus retention 2 days / 1 GB. Grafana's admin password i
 Secret from `scripts/bootstrap-secrets.sh`.
 
 The app chart adds (`templates/monitoring.yaml`):
+
+- **RAG quality and recovery** is an additional ten-panel dashboard. It shows
+  grounding status, invalid tags, unsupported and conflicting claims, grounding
+  and retrieval p95, failed uploads, PVC utilization and optional recovery events.
+  The generation timer includes validation. These are heuristic counters. Human
+  accuracy is measured separately. No per-owner or per-document labels are used.
+- **Storage** uses kubelet volume statistics for Qdrant and the gateway database.
+  `PlatformStorageHigh` fires above 80% for 10 minutes. The recording rule remains
+  available with alerts muted. Local-path drivers may omit the series or report
+  the underlying filesystem. The missing-series alert fires after 30 minutes.
+  Check allocation and physical free space before acting.
+- **Operations** alerts on repeated upload 5xx responses and on recovery failures
+  recorded within the past hour. See [collector setup](RECOVERY.md#metrics).
+  Dashboard and alert templates are shipped as source. The historical deployment
+  image tag predates the new service metrics.
+
 - **ServiceMonitors** for ollama-api (2 pods) and rag-service: all targets `up`.
 - **rag-service `/metrics`** (new): HTTP metrics + `rag_stage_duration_seconds{stage}`,
   which splits `/ask` into retrieval (embed + search) and generation (LLM).
-- **Grafana dashboard** "LLM platform" (12 panels) as a ConfigMap, loaded by the Grafana
+- **Grafana dashboard** "LLM platform" (16 panels including the gateway section) as a ConfigMap, loaded by the Grafana
   sidecar: RPS, 5xx ratio, latency p50/p95 per route, TTFT p50/p95, decode tokens/s and
   total generated tokens/s, in-flight generations, upstream errors, RAG stage latency, pod
   memory/CPU. Generated from Python (`files/dashboards/llm-platform.json`).
@@ -442,6 +472,7 @@ delete`, then `up.sh` on a phone hotspot, then `e2e.sh`: **8/8**. Two lessons:
 | `grafana-admin` | monitoring | `scripts/bootstrap-secrets.sh` (random) | Grafana admin login |
 | `litellm-masterkey` | gateway | `scripts/bootstrap-secrets.sh` (random `sk-...`) | LiteLLM admin API |
 | `litellm-postgres` | gateway | `scripts/bootstrap-secrets.sh` (random) | Postgres + LiteLLM |
+| `rag-api-keys` | llm | `scripts/bootstrap-secrets.sh` | RAG caller identities |
 | `rag-service-llm-key` | llm | `gateway/service-keys.sh` (a LiteLLM virtual key) | rag-service → gateway |
 | `repo-private-llm-platform` | argocd | `scripts/up.sh` (read-only deploy key) | Argo CD → GitHub |
 
@@ -518,3 +549,5 @@ CI fails on what can be acted on: an image fails only for HIGH/CRITICAL with a f
 available (`--ignore-unfixed`); the 47 open ones are mostly util-linux / systemd tools
 (`mount`, `login`, `systemd-homed`) that a non-root, read-only, all-capabilities-dropped
 container cannot use.
+
+See the [backup and recovery runbook](RECOVERY.md) for offline operator workflows.

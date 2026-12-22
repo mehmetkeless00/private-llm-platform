@@ -1,0 +1,11 @@
+**
+!06-web-console/requirements.lock
+!06-web-console/console/*.py
+!06-web-console/console/templates/*.html
+!06-web-console/console/static/*.js
+!06-web-console/console/static/*.css
+!02-vllm-benchmark/results/summary.csv
+!03-rag-service/results/retrieval.csv
+!03-rag-service/results/answers.csv
+!03-rag-service/results/grounding_phase2_2.json
+!04-fine-tuning/results/summary.csv
