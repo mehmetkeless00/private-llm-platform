@@ -29,13 +29,27 @@ macOS host (8 GB)
 The models stay on the host: Docker on macOS has no GPU, so pods call Ollama through the
 `ollama` Service. On a GPU cluster the same Service name would front a vLLM Deployment.
 
+## Private RAG release
+
+The chart requires a single RAG writer with a Recreate rollout. Bootstrap creates
+`llm/rag-api-keys` with the incoming `RAG_API_KEYS` binding for `demo:operator`.
+Keep a dedicated demo identity for the walkthrough and E2E scripts. Production users
+need individual bindings. Rotate the Secret and recreate the RAG pod to reload keys.
+The outgoing LiteLLM key is separate.
+
+Before rollout, build the reviewed code and promote its image SHA in `values.yaml`.
+The existing pinned image predates RAG authorization. Setting the Secret alone
+cannot enable protection in that image. The E2E test now checks for 401 before upload.
+Re-upload demo documents under the demo identity after migration. See
+[private document storage and limits](../03-rag-service/README.md#private-documents).
+
 ## Setup
 
 ```bash
 export PATH=/opt/homebrew/bin:$PATH            # brew tools are not on Claude's shell PATH
 brew install colima docker k3d kubectl helm gh # once
 bash 05-platform/scripts/up.sh                 # from zero to everything Synced/Healthy
-bash 05-platform/scripts/e2e.sh                # end-to-end check, 8 steps
+bash 05-platform/scripts/e2e.sh                # end-to-end check, including RAG auth
 bash 05-platform/scripts/demo.sh               # screenshot-ready output per demo screen (DEMO.md)
 ```
 
@@ -442,6 +456,7 @@ delete`, then `up.sh` on a phone hotspot, then `e2e.sh`: **8/8**. Two lessons:
 | `grafana-admin` | monitoring | `scripts/bootstrap-secrets.sh` (random) | Grafana admin login |
 | `litellm-masterkey` | gateway | `scripts/bootstrap-secrets.sh` (random `sk-...`) | LiteLLM admin API |
 | `litellm-postgres` | gateway | `scripts/bootstrap-secrets.sh` (random) | Postgres + LiteLLM |
+| `rag-api-keys` | llm | `scripts/bootstrap-secrets.sh` | RAG caller identities |
 | `rag-service-llm-key` | llm | `gateway/service-keys.sh` (a LiteLLM virtual key) | rag-service → gateway |
 | `repo-private-llm-platform` | argocd | `scripts/up.sh` (read-only deploy key) | Argo CD → GitHub |
 

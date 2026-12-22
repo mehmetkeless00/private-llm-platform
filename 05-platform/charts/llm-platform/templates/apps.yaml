@@ -21,6 +21,12 @@ metadata:
   name: {{ $name }}
   labels: {{- include "llm-platform.labels" $ctx | nindent 4 }}
 spec:
+  {{- if eq $name "rag-service" }}
+  {{- if ne (int $app.replicas) 1 }}
+  {{- fail "rag-service requires one writer replica for document publication" }}
+  {{- end }}
+  strategy: {type: Recreate}
+  {{- end }}
   replicas: {{ $app.replicas }}
   selector:
     matchLabels: {{- include "llm-platform.selector" $ctx | nindent 6 }}

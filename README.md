@@ -6,8 +6,7 @@ sector data (real estate), deployed on Kubernetes with GitOps, monitoring, and a
 with per-team keys, rate limits, and budgets.
 
 Everything runs on an **8 GB MacBook** (Ollama + k3d). GPU work (vLLM benchmarks, QLoRA
-training) ran on **free Kaggle T4s: total GPU spend $0**. Every number below comes from a
-raw result file in the repo.
+training) ran on **free Kaggle T4s: total GPU spend $0**. The module folders contain experiment results and operational notes.
 
 **Demo:** [the platform in seven screens](DEMO.md): GitOps, a cited RAG answer, fine-tuned
 extraction, gateway limits, Grafana under load, and the network policies.
@@ -53,7 +52,7 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
 |---|---|---|---|
 | 1 | [`01-ollama-api`](01-ollama-api/) | FastAPI over Ollama: streaming, OpenAI-compatible endpoint, API keys, Prometheus metrics, load test | Parallel slots 1 → 4: TTFT p50 at 4 users **15.7 s → 0.22 s**, throughput **2.1×** |
 | 2 | [`02-vllm-benchmark`](02-vllm-benchmark/) | vLLM on a T4: FP16 vs AWQ vs GPTQ, throughput/latency at 1-64 users + GSM8K quality | AWQ: **3.8×** faster decode at 1 user, **535 tok/s** at 64 users, quality within 0.5 pt of FP16 |
-| 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, citations, number grounding, eval set of 54 questions | hit@5 **0.90 → 1.00**, correct answers **87.5% → 93.8%** at the service's k=4 (95.8% with k=8), manual review |
+| 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, citations, number grounding, eval set of 54 questions | hit@5 **0.90 → 1.00**, correct answers **87.5% → 93.8%** at the service's k=4 (95.8% with k=8), Claude review (AI) |
 | 4 | [`04-fine-tuning`](04-fine-tuning/) | Listing → JSON extraction (UCI dataset, 3,000 train): baselines, QLoRA on a T4, eval, merge for Ollama | Hallucination **45% → 24% → 1.4%** (zero-shot → 5 retrieved examples → QLoRA); F1 **0.67 → 0.79 → 0.975**; 94 min on a free T4, 4.4 GB |
 | 5 | [`05-platform`](05-platform/) | Production images, Helm, Argo CD app-of-apps, CI to GHCR, kube-prometheus-stack, alerts, LiteLLM gateway | git → cluster 142 s, self-heal 2 s, TTFT alert fired under load; gateway 401/403/429/422 and `e2e.sh` 8/8 with RAG through the gateway |
 
@@ -69,8 +68,8 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
   became 63% more KV cache: **71 vs 44** concurrent 4k-token requests fit.
 - **In RAG, retrieval is the first thing to fix.** The main failure was the wrong
   jurisdiction (an NSW question answered from a Victoria guide): a region filter plus BM25
-  fixed it. A 3B LLM judge was unreliable (58-77% vs 88-96% manual), so answers were
-  reviewed by hand and numbers are checked against the cited sources automatically.
+  fixed it. The local 3B judge scored 58–77% and Claude scored 88–96%. Both are AI
+  assessments. Independent human review is pending.
 - **Examples beat instructions; fine-tuning beats examples.** Showing 1-5 similar labelled
   listings halved hallucinations and then plateaued (`pets_allowed` stuck at F1 0.31).
   QLoRA on 3,000 listings (0.76% of the weights trained) brought hallucinations to 1.4% and
@@ -78,6 +77,10 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
   label noise: the model found cities the labels missed.
 
 ## Run it
+
+For the RAG service, configure [private document keys](03-rag-service/README.md#private-documents).
+Before using the cluster quickstart with this change, follow the
+[RAG image promotion and migration notes](05-platform/README.md#private-rag-release).
 
 ```bash
 # laptop: macOS, 8 GB RAM, Homebrew, Ollama with llama3.2:3b + nomic-embed-text
@@ -93,7 +96,7 @@ Each phase can also run alone; see its README.
 | Decision | Why | Trade-off |
 |---|---|---|
 | Ollama on the host, pods call it via a selector-less Service | Docker on macOS has no GPU; the Service name stays the same when vLLM replaces it | Laptop-only wiring (EndpointSlice to the VM's host IP) |
-| One LiteLLM gateway for every model call | Keys, limits, budgets and spend in one place; backends swappable by config | An extra hop that must stay up (run 2+ replicas in production) |
+| LiteLLM for team and RAG calls. Ollama API calls the host directly | Keys, limits, budgets and spend in one place; backends swappable by config | An extra hop that must stay up (run 2+ replicas in production) |
 | Hybrid retrieval + region filter, not a bigger model | The failure was retrieval (wrong jurisdiction), not generation | BM25 index kept in memory, rebuilt on start |
 | QLoRA on a free T4 | 2.7 GB for weights + grads + optimizer vs 51 GB for full fine-tuning | T4 has no bf16: fp16 needed fixes in TRL (documented) |
 | Argo CD owns every app; scripts only bootstrap | One owner per object: no drift, every change is a commit | Secrets are created out-of-band (next step: External Secrets / Sealed Secrets) |

@@ -5,8 +5,8 @@ answers with citations, and retrieval/answer evaluation.
 
 Status: working API (upload, list, delete, ask with cited answers). Measured on an eval
 set of 54 questions (48 answerable, 6 unanswerable) over 27 documents: hybrid search + a
-jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and manually checked answer
-accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs with one command: `docker compose up` (API + Qdrant; Ollama stays on the host).
+jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and Claude-assessed answer
+accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Set up an API key before starting Compose (Ollama stays on the host).
 
 ## Architecture
 
@@ -36,6 +36,62 @@ accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs wi
 - **Region filter:** documents carry an optional `region` (`uk`, `au-nsw`, ...); place names
   in the question limit the search to those regions plus documents without a region.
 
+## Private documents
+
+Every document belongs to one **tenant and owner**. Upload, replace, list, ask and delete
+require an `Authorization: Bearer` header. The server reads `RAG_API_KEYS` at startup as
+comma-separated `tenant:owner:token` bindings. Use stable IDs (1–64 letters, digits, underscores
+or hyphens) and an independent random 32-byte hex token per client. Never reuse an identity
+for a different person. Multiple tokens can map to the same identity during rotation.
+Restart the process after changing bindings. Duplicate tokens or malformed bindings stop
+startup. Missing configuration disables private requests. Keep the outbound `LLM_API_KEY`
+separate. Use TLS outside a trusted local network.
+
+Generate a local binding in the shell before either quickstart. Preserve the same owner
+when rotating a key. Only give the client its own token.
+
+```bash
+export RAG_API_KEY="$(openssl rand -hex 32)"
+export RAG_API_KEYS="local:operator:$RAG_API_KEY"
+rag_curl() { printf 'Authorization: Bearer %s\n' "$RAG_API_KEY" | curl -H @- "$@"; }
+```
+
+Client-supplied tenant and owner fields have no authority. Different owners can reuse the
+same document ID independently, including within a tenant. An unknown or inaccessible
+document returns 404 on targeted ask/delete. An unscoped question with no documents returns
+409. Invalid credentials return 401. Probes and aggregate metrics remain internal and public
+to their network. Keep direct Qdrant access restricted to trusted operators.
+
+### Storage and recovery
+
+The API uses a new Qdrant collection, `rag_private_v1`. Legacy `chunks` data remains
+untouched. Back it up, determine ownership and re-upload originals with the intended
+owner's key. Never assign unlabelled records to the first caller. Offline evaluation
+and the direct ingestion CLI have a separate scope and cannot populate API users.
+
+Run **one process and one replica** with Qdrant 1.20.3 and the locked client.
+Ingestion writes an invisible version in batches of 32 and checks the exact count.
+One conditional manifest write publishes the complete version. Dense search and BM25
+only use active versions in the authenticated namespace. The two most recently used
+identities can keep BM25 indexes in RAM. A manifest change triggers a rebuild.
+A delete removes the manifest before cleaning up vectors.
+
+If a write returns 503, a lost acknowledgement may mean publication already succeeded.
+Check the document and retry the same content under the same ID. The next successful
+replacement removes inactive versions for that ID. A crash or failed cleanup can leave
+unreachable chunks or pending markers on disk. Monitor storage and retain backups.
+Deletion removes API access immediately on success, without guaranteeing physical erasure.
+
+### Resource limits
+
+One concurrent upload per process (429 while busy), one file per request, four form
+fields up to 1 KiB each. The request budget is 20 MiB plus 64 KiB of multipart overhead.
+Files are limited to 20 MiB, with a 2,000,000-byte limit for text and HTML.
+Each document can contain up to 300 pages/sections, 500,000 extracted characters,
+512 chunks and 8,192 characters per chunk. Each owner can have 4,096 active chunks.
+Exceeding size or chunk budgets returns 413. Unreadable PDFs and documents without text
+return 422. These limits do not sandbox the PDF parser. Use trusted uploads only.
+
 ## API
 
 | Method | Path | What it does |
@@ -44,7 +100,7 @@ accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs wi
 | `GET` | `/documents` | `[{doc_id, chunks}]` |
 | `DELETE` | `/documents/{doc_id}` | 204, or 404 if unknown |
 | `POST` | `/ask` | `{question, k=4, doc_id?}` → `{answer, sources: [{n, doc_id, page, score, snippet, cited}], unverified_numbers}`; 409 if no documents |
-| `GET` | `/health` | `{status, chunks}`; 503 if Qdrant does not answer (used by the Docker health check) |
+| `GET` | `/health` | `{status}`; 503 if Qdrant does not answer (used by the Docker health check) |
 
 `unverified_numbers`: numbers in the answer that are in neither the cited sources nor the
 question (a hallucination warning, see [Refusing unanswerable questions](#refusing-unanswerable-questions-day-6)).
@@ -58,9 +114,9 @@ uploaded without a region always match) and `+rerank` (cross-encoder, needs
 `pip install -e ".[rerank]"`, ~80 MB model download on first start).
 
 ```bash
-uvicorn app.main:app --port 8001          # Qdrant on disk in ./qdrant_data (git-ignored)
-curl -F file=@guide.pdf localhost:8001/documents
-curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
+uvicorn app.main:app --port 8001          # run curl in a second configured shell
+rag_curl -F file=@guide.pdf localhost:8001/documents
+rag_curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
      -d '{"question": "Can my landlord increase the rent twice a year?"}'
 ```
 
@@ -97,8 +153,8 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, number grounding → `results/answers*.{csv,json}` |
 | `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
 | `scripts/eval_threshold.py` | Best-match scores (dense, reranker) for answerable vs unanswerable questions → `results/threshold.json` |
-| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + manual review, no new LLM calls |
-| `data/eval/manual_review.json` | Manual correctness review of every saved answer (the wrong ones, with reasons) |
+| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + Claude review, no new LLM calls |
+| `data/eval/manual_review.json` | Claude assessment of every saved answer (the wrong ones, with reasons) |
 | `data/eval/questions.jsonl` | Eval set: 48 answerable + 6 unanswerable questions with gold document + pages |
 
 ## Run
@@ -109,30 +165,57 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ollama pull nomic-embed-text
 python scripts/qdrant_demo.py      # Qdrant in-process, no Docker needed
-pytest && ruff check .            # 66 tests, no Ollama needed (fake embedder, mocked LLM)
+pytest && ruff check .            # no Ollama needed (fake embedder, mocked LLM)
 ```
 
 `QDRANT_URL=http://localhost:6333` uses a Qdrant server instead of the in-process store.
 `EMBED_MODEL=bge-m3` switches the embedding model (multilingual, 1024 dims).
 
+## Isolated failure recovery tests
+
+The default pytest run uses in-process storage. To exercise Qdrant REST and persistence,
+run from this directory with a local Docker context and the pinned image already cached.
+
+```bash
+.venv/bin/python -B -m pytest -q -s -p no:cacheprovider --qdrant-docker colima
+# Add --replay-corpus for the optional 27-document migration rehearsal and timings.
+```
+
+The fixture creates one dedicated network, an anonymous storage volume and a container
+with a random loopback port, 1 CPU and 512 MiB. It ignores the normal application store.
+The suite restarts, kills and pauses only this test container and removes its resources
+on teardown. Run serially. No Ollama, GPU, model downloads or real client keys are needed.
+Delayed publication and deletion tests hold back client calls and replay them against
+the store. The interrupted batch tests stop or pause the server after a confirmed write.
+
+The optional rehearsal requires the 27 cached public files and their download manifest.
+It checks the repository allowlist and SHA-256 values, uploads originals as a test owner,
+compares content, version and region after restart, then repeats one upload. It never
+opens a live legacy collection. For real migrations, first back up the source, confirm
+the owner and region for each document, use that owner's key, validate counts and
+citations, and retain the original data until review is complete.
+
+Timings measure Retriever.search with deterministic 8-dimensional embeddings, k=4 and
+region filtering. The first query is separate from the 48 answerable questions.
+Memory snapshots cover the pytest process and Docker stats at each stage. Neither is a
+peak memory measurement.
+
 ## Run with Docker Compose
 
 Needs Docker (here: Colima, `colima start --cpu 2 --memory 2`) and Ollama on the host with
-both models pulled. From a clean checkout:
+both models pulled. Set the shell variables and helper in [Private documents](#private-documents) first.
 
 ```bash
 cd 03-rag-service
 ollama pull llama3.2:3b && ollama pull nomic-embed-text
-cp .env.example .env                     # optional: every value has a default
 docker compose up -d --build             # first build ~2 min, then seconds
 docker compose ps                        # both services "healthy"
 python scripts/smoke_test.py             # upload -> ask -> check -> clean up, prints PASS
-curl -F file=@guide.pdf -F region=uk localhost:8001/documents
+rag_curl -F file=@guide.pdf -F region=uk localhost:8001/documents
 docker compose down                      # keeps the Qdrant volume; add -v to delete it
 ```
 
-Qdrant's dashboard is at http://localhost:6333/dashboard. Both ports bind to `127.0.0.1`
-only: there is no authentication yet (that comes with the gateway in `05-platform`).
+Only the authenticated API is published on loopback. Compose keeps Qdrant on its internal network.
 `EXTRAS=rerank` in `.env` + `RETRIEVAL=hybrid+region+rerank` builds the image with the
 reranker; its model download is kept in the `model_cache` volume.
 
@@ -176,7 +259,7 @@ python scripts/eval_retrieval.py --label main          # 12 retrieval configs, ~
 python scripts/eval_answers.py --label hybrid-region-k4 --retrieval hybrid+region  # ~8 min
 ```
 
-**Eval set** (`data/eval/questions.jsonl`): 48 answerable questions written by hand from
+**Eval set** (`data/eval/questions.jsonl`): 48 answerable questions based on
 the downloaded documents (England 20, US 8, Australia 11, New Zealand 9),
 each naming its jurisdiction and with a gold `doc_id` + page list. When the
 same fact is stated in several documents (e.g. the tenant and the landlord guide to the
@@ -260,12 +343,13 @@ uploaded without a region so that it matches every question.
 ### Answer quality (Day 4)
 
 Full pipeline (retrieve → llama3.2:3b → cited answer) on all 54 questions
-(`results/answers*.json`). Every answer was also read and checked by hand
-(`data/eval/manual_review.json`).
+(`results/answers*.json`). Claude assessed the saved answers
+(`data/eval/manual_review.json`). Historical `manual_correct` fields record AI assessments.
+Independent human validation is pending.
 
 | | dense, k=4 | hybrid+region, k=4 | hybrid+region, k=8 |
 |---|---|---|---|
-| **Correct (manual review)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
+| **Correct (Claude review)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
 | Correct (LLM judge) | 58.3% | 68.8% | 77.1% |
 | Gold page in the prompt | 89.6% | 100% | 100% |
 | Cited a gold page | 79.2% | 91.7% | 95.8% |
@@ -294,11 +378,11 @@ Findings:
 
 **Can a 3B model be the judge?** (`scripts/judge_calibration.py`)
 
-- **With a reference answer: usable but strict.** 7/8 on hand-labelled pairs. On the real
-  runs it agreed with the manual review 71-81% of the time, never passed a wrong answer
+- **With a reference answer: usable but strict.** 7/8 on calibration pairs. On the real
+  runs it agreed with the Claude review 71-81% of the time, never passed a wrong answer
   (0 false passes) but failed 9-14 correct ones (e.g. "within 10 days" vs gold "Within 10
   days" with extra wording). It underestimates accuracy by ~20-30 points but ranks the
-  three runs in the same order as the manual review.
+  three runs in the same order as the Claude review.
 - **Faithfulness without a reference: unusable.** Asked three different ways ("supported?",
   "same thing?", "anything not in the source?"), it gave the same verdict to all 6 pairs
   (3/6 = always-negative). So faithfulness is checked with a rule instead: every number in
@@ -307,7 +391,7 @@ Findings:
   without numbers and flags law names like "Act 2019".
 - Lesson: grading *against a reference* is a much easier task than judging *faithfulness*,
   and a small judge must be calibrated before its numbers mean anything. A larger judge
-  model (on the GPU day) is the fix; the manual review stays the ground truth here.
+  model (on the GPU day) is the fix; the Claude review is a provisional AI assessment.
 
 ### Refusing unanswerable questions (Day 6)
 

@@ -69,6 +69,7 @@ apps:
       RETRIEVAL: hybrid+region
     # Created by gateway/service-keys.sh (a key of team platform-services).
     secretEnv:
+      RAG_API_KEYS: {secret: rag-api-keys, key: RAG_API_KEYS}
       LLM_API_KEY: {secret: rag-service-llm-key, key: LLM_API_KEY}
     resources:
       requests: {cpu: 50m, memory: 128Mi}

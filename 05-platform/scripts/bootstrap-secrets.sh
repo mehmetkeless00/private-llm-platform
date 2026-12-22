@@ -19,6 +19,11 @@ ensure() {  # ensure <namespace> <name> <key=value>...
 }
 
 ensure llm ollama-api-keys "API_KEYS=key-$(openssl rand -hex 16)"
+# Incoming RAG identity, separate from the outbound LiteLLM service key.
+if ! kubectl -n llm get secret rag-api-keys >/dev/null 2>&1; then
+  printf 'demo:operator:%s' "$(openssl rand -hex 32)" |
+    kubectl -n llm create secret generic rag-api-keys --from-file=RAG_API_KEYS=/dev/stdin >/dev/null
+fi
 ensure monitoring grafana-admin admin-user=admin "admin-password=$(openssl rand -hex 16)"
 # LiteLLM gateway (Day 5): admin ("master") key and the Postgres user it stores keys with.
 # LiteLLM expects keys to start with "sk-".
