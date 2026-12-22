@@ -36,19 +36,16 @@ if [[ "${MODEL_SET:-7b}" == "3b-t4" ]]; then
 fi
 
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
-  OUT="${OUT:-results-dryrun}"
   BASE_URL="http://127.0.0.1:11434"
   VARIANTS=("dry-a|llama3.2:1b|" "dry-b|llama3.2:1b|")
   BENCH_ARGS="--concurrency 1,2 --input-len 128 --output-len 32 --requests 4"
   GSM8K_ARGS="--limit 5 --concurrency 1"
 elif [[ "${SMOKE:-0}" == "1" ]]; then
   # Smoke test on a real GPU: a few minutes, proves vLLM starts and every step works.
-  OUT="${OUT:-results-smoke}"
   BASE_URL="http://127.0.0.1:${PORT}"
   BENCH_ARGS="--concurrency 1,4 --input-len 128 --output-len 32 --requests 4"
   GSM8K_ARGS="--limit 5 --concurrency 4"
 else
-  OUT="${OUT:-results}"
   BASE_URL="http://127.0.0.1:${PORT}"
   BENCH_ARGS="--concurrency 1,8,32,64"
   GSM8K_ARGS="--limit 200 --concurrency 16"
@@ -60,6 +57,10 @@ if [[ $# -gt 0 ]]; then
   for v in "${VARIANTS[@]}"; do
     for want in "$@"; do [[ "${v%%|*}" == "$want" ]] && selected+=("$v"); done
   done
+  if [[ ${#selected[@]} -ne $# ]]; then
+    echo "unknown variant" >&2
+    exit 2
+  fi
   VARIANTS=("${selected[@]}")
 fi
 # The fp8 bonus runs only when asked for explicitly.
@@ -67,6 +68,9 @@ if [[ $# -eq 0 && "${DRY_RUN:-0}" != "1" ]]; then
   VARIANTS=("${VARIANTS[@]:0:3}")
 fi
 
+OUT="${OUT:-outputs/run-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
+mkdir -p "$(dirname "$OUT")"
+mkdir "$OUT"  # refuse to mix new data with a previous run
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
 SERVER_PID=""
@@ -101,7 +105,8 @@ record_env() {
       echo "backend: ollama $(ollama --version 2>/dev/null | tail -1)"
     else
       echo "vllm: $($PYTHON -c 'import vllm; print(vllm.__version__)')"
-      nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+      gpu=$(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader)
+      echo "gpu: ${gpu//$'\n'/,}"
     fi
   } > "$dir/env.txt"
 }
@@ -115,7 +120,19 @@ for entry in "${VARIANTS[@]}"; do
   dir="$OUT/$label"
   mkdir -p "$dir"
   log "=== $label ($repo $extra) ==="
+  revision_key="REVISION_${label//-/_}"
+  revision="${!revision_key:-}"
+  if [[ "${STRICT_REPRO:-0}" == 1 && -z "$revision" ]]; then
+    echo "missing model revision" >&2
+    exit 2
+  fi
+  if [[ -n "$revision" ]]; then
+    [[ "$revision" =~ ^[a-f0-9]{40}$ ]] || exit 2
+    extra="$extra --revision $revision"
+  fi
   record_env "$dir" "$repo" "$extra"
+  "$PYTHON" experiment.py begin "$dir" --revision="$revision" \
+    --tokenizer_revision="${TOKENIZER_REVISION:-}" --bench="$BENCH_ARGS" --quality="$GSM8K_ARGS"
 
   if [[ "${DRY_RUN:-0}" != "1" ]]; then
     # shellcheck disable=SC2086  # flags are intentionally split into words
@@ -123,14 +140,14 @@ for entry in "${VARIANTS[@]}"; do
     SERVER_PID=$!
     log "vLLM starting (pid $SERVER_PID), waiting for /health (download + load can take minutes)"
     if ! wait_healthy "$BASE_URL/health" 1200; then
-      stop_server; log "SKIPPING $label"; continue
+      stop_server; log "FAILED $label"; exit 1
     fi
     echo "gpu_memory_used_mib_idle: $(gpu_memory)" >> "$dir/env.txt"
   fi
 
   log "benchmark"
   # shellcheck disable=SC2086
-  $PYTHON bench.py --base-url "$BASE_URL" --model "$repo" --label "$label" --out "$OUT" $BENCH_ARGS
+  $PYTHON bench.py --base-url "$BASE_URL" --model "$repo" --label "$label" --out "$OUT" --seed 0 --tokenizer-revision "${TOKENIZER_REVISION:-main}" $BENCH_ARGS
   echo "gpu_memory_used_mib_after_bench: $(gpu_memory)" >> "$dir/env.txt"
 
   log "GSM8K"
@@ -138,6 +155,7 @@ for entry in "${VARIANTS[@]}"; do
   $PYTHON gsm8k_eval.py --base-url "$BASE_URL" --model "$repo" --label "$label" --out "$OUT" $GSM8K_ARGS
 
   stop_server
+  "$PYTHON" experiment.py finish "$dir"
 done
 
 log "collecting results"

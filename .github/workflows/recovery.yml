@@ -1,0 +1,22 @@
+name: disposable recovery drill
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: 03-rag-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.lock -e '.[dev]'
+      - name: Isolated Qdrant and socket-only Postgres
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          docker pull qdrant/qdrant:v1.20.3
+          TEST_LOCAL_POSTGRES=1 python -m pytest -q --qdrant-docker default
