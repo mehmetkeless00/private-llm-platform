@@ -21,6 +21,7 @@ rerank = ["fastembed"]  # cross-encoder reranker (ONNX, no PyTorch); RETRIEVAL=.
 packages = ["app"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
 # Starlette's TestClient warns about a future httpx2 migration; not actionable for us yet.
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]

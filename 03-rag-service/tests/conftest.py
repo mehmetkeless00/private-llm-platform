@@ -1,4 +1,5 @@
 import hashlib
+import uuid
 
 import pytest
 from qdrant_client import QdrantClient
@@ -28,6 +29,45 @@ def embedder() -> FakeEmbedder:
     return FakeEmbedder()
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--qdrant-docker",
+        metavar="LOCAL_CONTEXT",
+        help="Run storage tests in a fresh local Qdrant container",
+    )
+    parser.addoption(
+        "--replay-corpus",
+        action="store_true",
+        help="Re-ingest the checked public corpus into disposable Qdrant",
+    )
+
+
+@pytest.fixture(scope="session")
+def sandbox(request):
+    context = request.config.getoption("--qdrant-docker")
+    if not context:
+        if request.config.getoption("--replay-corpus"):
+            pytest.fail("--replay-corpus requires --qdrant-docker")
+        yield None
+        return
+    from disposable_qdrant import Sandbox
+
+    with Sandbox(context).running() as server:
+        yield server
+
+
 @pytest.fixture
-def store() -> ChunkStore:
-    return ChunkStore(QdrantClient(":memory:"), collection="test")
+def store(sandbox):
+    if sandbox:
+        client = QdrantClient(url=sandbox.url, trust_env=False, check_compatibility=False)
+    else:
+        client = QdrantClient(":memory:")
+    store = ChunkStore(client, collection="test_" + uuid.uuid4().hex)
+    try:
+        yield store
+    finally:
+        try:
+            if sandbox and store.client.collection_exists(store.collection):
+                store.client.delete_collection(store.collection)
+        finally:
+            store.client.close()
