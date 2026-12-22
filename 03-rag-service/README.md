@@ -557,3 +557,5 @@ details, so replay rejects those runs and leaves historical files intact.
 - Prompt strictness matters: a strict "only answer from sources" prompt made the 3B model
   refuse a question that needed one inference step ("once per year" → "no"). Allowing simple
   inference fixed it while the out-of-document question was still refused.
+
+For private collection backups and verified restore see the [recovery runbook](../05-platform/RECOVERY.md).

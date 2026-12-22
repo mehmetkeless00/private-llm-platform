@@ -533,3 +533,5 @@ CI fails on what can be acted on: an image fails only for HIGH/CRITICAL with a f
 available (`--ignore-unfixed`); the 47 open ones are mostly util-linux / systemd tools
 (`mount`, `login`, `systemd-homed`) that a non-root, read-only, all-capabilities-dropped
 container cannot use.
+
+See the [backup and recovery runbook](RECOVERY.md) for offline operator workflows.

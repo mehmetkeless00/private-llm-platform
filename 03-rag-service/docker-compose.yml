@@ -27,6 +27,7 @@ services:
     environment:
       RAG_API_KEYS: ${RAG_API_KEYS:?Set RAG_API_KEYS before starting Compose}
       QDRANT_URL: http://qdrant:6333 # service name = hostname on the compose network
+      RAG_COLLECTION: ${RAG_COLLECTION:-rag_private_v1}
       OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
       CHAT_MODEL: ${CHAT_MODEL:-llama3.2:3b}
       EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}

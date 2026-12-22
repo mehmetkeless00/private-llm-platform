@@ -94,6 +94,13 @@ def config_from_env() -> RetrievalConfig:
     return RetrievalConfig(parts[0], region_filter="region" in parts, rerank="rerank" in parts)
 
 
+def private_collection() -> str:
+    name = os.getenv("RAG_COLLECTION", "rag_private_v1")
+    if not re.fullmatch(r"rag_private_v1|recovery_[a-f0-9]{32}", name):
+        raise ValueError("Expected a private or recovered collection")
+    return name
+
+
 def default_qdrant() -> QdrantClient:
     if url := os.environ.get("QDRANT_URL"):
         return QdrantClient(url=url)  # Qdrant server (Docker / Kubernetes)
@@ -119,7 +126,7 @@ def create_app(
         app.state.keys = load_keys()
         app.state.upload_slot = BoundedSemaphore(1)
         app.state.embedder = embedder or Embedder()
-        app.state.store = store or ChunkStore(default_qdrant(), collection="rag_private_v1")
+        app.state.store = store or ChunkStore(default_qdrant(), collection=private_collection())
         config = retrieval or config_from_env()
         if config.rerank and reranker is None:
             from app.rerank import Reranker  # downloads ~80 MB on first start
