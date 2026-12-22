@@ -542,3 +542,46 @@ def test_citation_evidence_is_owner_scoped(api, monkeypatch, other, mode):
         assert foreign["grounding"]["status"] == "needs_review"
         assert foreign["unverified_numbers"] == ["500"]
         assert foreign["grounding"]["claims"][0]["supported_by"] == []
+
+
+@pytest.mark.parametrize("mode", ["dense", "bm25", "hybrid"])
+def test_evidence_is_private_and_version_bound(api, mode):
+    with api(mode) as c:
+        for key, data in [
+            ("alice-test", b"rent alpha"),
+            ("bob-test", b"rent beta"),
+            ("south-test", b"rent gamma"),
+        ]:
+            assert upload(c, data, key=key).status_code == 201
+        source = ask(c).json()["sources"][0]
+        path = "/evidence/" + source["evidence_id"]
+        assert c.get(path).status_code == 401
+        for other in ("bob-test", "south-test"):
+            assert c.get(path, headers=auth(other)).status_code == 404
+        own = c.get(path, headers=auth()).json()
+        assert own["text"] == "rent alpha" and own["version"] == source["version"]
+        assert "tenant_id" not in own and "owner_id" not in own
+        assert upload(c, b"rent new").status_code == 201
+        assert c.get(path, headers=auth()).status_code == 404
+        path = "/evidence/" + ask(c).json()["sources"][0]["evidence_id"]
+        assert c.delete("/documents/rules", headers=auth()).status_code == 204
+        assert c.get(path, headers=auth()).status_code == 404
+
+
+def test_conditional_upload_and_delete(api):
+    with api() as c:
+
+        def write(h):
+            return c.post(
+                "/documents", headers={**auth(), **h}, files={"file": ("rules.txt", b"rent alpha")}
+            )
+
+        assert write({"If-None-Match": "*"}).status_code == 201
+        assert write({"If-None-Match": "*"}).status_code == 412
+        info = c.get("/documents?versions=true", headers=auth()).json()
+        assert info["retrieval"].startswith("hybrid")
+        old = {"If-Match": '"' + info["documents"][0]["version"] + '"'}
+        assert write(old).status_code == 201
+        assert write(old).status_code == 412
+        assert c.delete("/documents/rules", headers={**auth(), **old}).status_code == 412
+        assert c.get("/documents", headers=auth()).json() == [{"doc_id": "rules", "chunks": 1}]

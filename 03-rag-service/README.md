@@ -570,3 +570,17 @@ claim has zero supporting links. A claim may trigger multiple counters.
 The retrieval stage remains in `rag_stage_duration_seconds`. Validation time is
 included in the generation stage, so do not add it twice. Restrict metrics to
 the monitoring network. See [platform monitoring](../05-platform/README.md#day-4-monitoring).
+
+### Console contracts
+
+Authenticated callers may opt into `GET /documents?versions=true`. This returns
+`{retrieval, documents: [{doc_id, chunks, version}]}`. The original list shape
+remains the default. Send `If-None-Match: *` for create-only uploads or
+`If-Match: "<version>"` for a conditional replacement or deletion. A stale
+version returns 412. Unconditional API requests retain their original behavior.
+
+Each /ask source includes a version and an opaque evidence_id. Authenticated
+`GET /evidence/{evidence_id}` returns the active chunk text, doc_id, page,
+region and version. Foreign, deleted and superseded evidence returns 404.
+The service stores extracted passages, not the original PDF. Use the same
+service identity throughout. See [the console](../06-web-console/README.md).

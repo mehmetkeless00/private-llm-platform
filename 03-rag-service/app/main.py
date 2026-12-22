@@ -11,6 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Annotated
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -36,7 +37,7 @@ from app.metrics import (
     RAG_STAGE_SECONDS,
 )
 from app.retrieval import RetrievalConfig, Retriever
-from app.store import ChunkStore, WriteIncomplete
+from app.store import ChunkStore, VersionConflict, WriteIncomplete
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB: the biggest corpus PDF is far below this
 MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
@@ -112,6 +113,18 @@ def default_qdrant() -> QdrantClient:
         return QdrantClient(url=url)  # Qdrant server (Docker / Kubernetes)
     # Local mode on disk: survives restarts, no Docker; one process at a time.
     return QdrantClient(path=os.environ.get("QDRANT_PATH", "qdrant_data"))
+
+
+def precondition(request: Request) -> str | None:
+    match = request.headers.getlist("if-match")
+    absent = request.headers.getlist("if-none-match")
+    if not match and not absent:
+        return None
+    if not match and absent == ["*"] and request.method == "POST":
+        return ""
+    if not absent and len(match) == 1 and re.fullmatch('"[a-f0-9]{32}"', match[0]):
+        return match[0][1:-1]
+    raise HTTPException(400, "invalid version precondition")
 
 
 def doc_id_from(filename: str) -> str:
@@ -195,6 +208,10 @@ def create_app(
             status, msg = 503, "model backend unavailable"
         return JSONResponse(status_code=status, content={"detail": msg})
 
+    @app.exception_handler(VersionConflict)
+    async def conflict(request: Request, exc: VersionConflict):
+        return JSONResponse(status_code=412, content={"detail": "document version changed"})
+
     @app.exception_handler(WriteIncomplete)
     @app.exception_handler(ApiException)
     async def store_error(request: Request, exc: ApiException | WriteIncomplete) -> JSONResponse:
@@ -246,6 +263,7 @@ def create_app(
                 request.app.state.embedder,
                 current(request).store,
                 region=region,
+                expected=precondition(request),
             )
         except UnsupportedDocument as e:
             raise HTTPException(415, str(e)) from e
@@ -256,14 +274,31 @@ def create_app(
         return {**result.__dict__, "region": region}
 
     @private.get("/documents")
-    def list_documents(request: Request) -> list[dict]:
-        docs = current(request).store.list_documents()
+    def list_documents(request: Request, versions: bool = False) -> list[dict] | dict:
+        retriever = current(request)
+        if versions:
+            entries = sorted(retriever.store.manifests(), key=lambda m: m["doc_id"])
+            return {
+                "retrieval": retriever.config.name,
+                "documents": [
+                    {"doc_id": m["doc_id"], "chunks": m["chunks"], "version": m["active"]}
+                    for m in entries
+                ],
+            }
+        docs = retriever.store.list_documents()
         return [{"doc_id": d, "chunks": n} for d, n in docs.items()]
 
     @private.delete("/documents/{doc_id}", status_code=204)
     def delete_document(request: Request, doc_id: str) -> None:
-        if not current(request).store.delete_document(doc_id):
+        if not current(request).store.delete_document(doc_id, precondition(request)):
             raise HTTPException(404, f"document not found: {doc_id}")
+
+    @private.get("/evidence/{ref}")
+    def evidence(request: Request, ref: UUID) -> dict:
+        data = current(request).store.evidence(str(ref))
+        if data is None:
+            raise HTTPException(404, "evidence unavailable")
+        return data
 
     class AskRequest(BaseModel):
         question: str = Field(min_length=3, max_length=1000)
@@ -281,7 +316,10 @@ def create_app(
             hits = retriever.search(body.question, k=body.k, doc_id=body.doc_id)
         RAG_RETRIEVED_CHUNKS.observe(len(hits))
         with RAG_STAGE_SECONDS.labels("generation").time():
-            return answer_mod.answer(body.question, hits, client=request.app.state.chat)
+            result = answer_mod.answer(body.question, hits, client=request.app.state.chat)
+        for source, hit in zip(result["sources"], hits, strict=True):
+            source.update(evidence_id=retriever.store.evidence_id(hit), version=hit["version"])
+        return result
 
     app.include_router(private)
     return app

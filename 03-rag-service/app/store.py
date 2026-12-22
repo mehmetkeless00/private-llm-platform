@@ -12,6 +12,7 @@ from qdrant_client.models import (
     FieldCondition,
     Filter,
     FilterSelector,
+    HasIdCondition,
     IsEmptyCondition,
     MatchAny,
     MatchValue,
@@ -28,6 +29,10 @@ from app.chunking import Chunk
 # Unrepresentable by the API key grammar. Local evaluation never joins an API namespace.
 OFFLINE = Principal("@offline", "@offline")
 log = logging.getLogger(__name__)
+
+
+class VersionConflict(Exception):
+    """A conditional mutation no longer targets the observed document."""
 
 
 class WriteIncomplete(Exception):
@@ -128,11 +133,34 @@ class ChunkStore:
         except (ApiException, WriteIncomplete):
             log.warning("Inactive chunk cleanup pending")
 
-    def delete_document(self, doc_id: str) -> bool:
+    def evidence_id(self, hit: dict) -> str:
+        mid = point_id(
+            f"manifest:{self.principal.tenant_id}:{self.principal.owner_id}:{hit['doc_id']}"
+        )
+        return point_id(f"{mid}:{hit['version']}:{hit['chunk_id']}")
+
+    def evidence(self, ref: str) -> dict | None:
+        with self.lock:
+            selector = self._filter("chunk")
+            selector.must.append(HasIdCondition(has_id=[ref]))
+            if not self.client.collection_exists(self.collection):
+                return None
+            rows = self._scroll(selector)
+            if not rows:
+                return None
+            row = rows[0]
+            active = self.manifests(row["doc_id"])
+            if not active or active[0]["active"] != row["version"] or self.evidence_id(row) != ref:
+                return None
+            return {k: row.get(k) for k in ("doc_id", "page", "version", "region", "text")}
+
+    def delete_document(self, doc_id: str, expected: str | None = None) -> bool:
         with self.lock:
             manifests = self.manifests(doc_id)
             if not manifests:
                 return False
+            if expected is not None and manifests[0]["active"] != expected:
+                raise VersionConflict
             target = self._filter("manifest", doc_id)
             target.must.append(equals("active", manifests[0]["active"]))
             self._remove(target)
@@ -143,7 +171,13 @@ class ChunkStore:
             self._cleanup(doc_id)
             return True
 
-    def replace(self, chunks: list[Chunk], vectors: list[list[float]], region: str | None) -> None:
+    def replace(
+        self,
+        chunks: list[Chunk],
+        vectors: list[list[float]],
+        region: str | None,
+        expected: str | None = None,
+    ) -> None:
         doc_id = chunks[0].doc_id
         if any(c.doc_id != doc_id for c in chunks):
             raise ValueError("mixed documents")
@@ -158,6 +192,10 @@ class ChunkStore:
         if any(len(v) != dim for v in vectors):
             raise WriteIncomplete
         with self.lock:
+            if expected is not None:
+                current = self.manifests(doc_id)
+                if (current[0]["active"] if current else "") != expected:
+                    raise VersionConflict
             if not self.client.collection_exists(self.collection):
                 self.client.create_collection(
                     self.collection, vectors_config=VectorParams(size=dim, distance=Distance.COSINE)
@@ -200,10 +238,18 @@ class ChunkStore:
                 except (ApiException, WriteIncomplete):
                     log.warning("Staged chunk cleanup pending")
                 raise
-            self._publish(manifest_id, doc_id, version, dim, len(chunks))
+            self._publish(manifest_id, doc_id, version, dim, len(chunks), expected)
             self._cleanup(doc_id, keep=version)
 
-    def _publish(self, manifest_id: str, doc_id: str, version: str, dim: int, count: int) -> None:
+    def _publish(
+        self,
+        manifest_id: str,
+        doc_id: str,
+        version: str,
+        dim: int,
+        count: int,
+        expected: str | None = None,
+    ) -> None:
         # Reserve new IDs with an invisible marker. A delayed first write may only create
         # a marker, never resurrect a deleted document. Each replacement must match its
         # predecessor, even if the request times out and reaches Qdrant after a retry.
@@ -221,6 +267,8 @@ class ChunkStore:
             )
 
         previous = self.manifests(doc_id)
+        if expected is not None and (previous[0]["active"] if previous else "") != expected:
+            raise VersionConflict
         if not previous:
             self._write([marker("pending", uuid.uuid4().hex, 0)], mode=UpdateMode.INSERT_ONLY)
             previous = self._scroll(self._filter("pending", doc_id))

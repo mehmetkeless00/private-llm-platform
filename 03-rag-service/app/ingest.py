@@ -29,6 +29,7 @@ def ingest(
     size: int = DEFAULT_SIZE,
     overlap: int = DEFAULT_OVERLAP,
     region: str | None = None,
+    expected: str | None = None,
 ) -> IngestResult:
     pages = read_pages(filename, data)
     chunks = chunk_pages(doc_id, pages, size=size, overlap=overlap)
@@ -41,7 +42,7 @@ def ingest(
     if others + len(chunks) > MAX_OWNER_CHUNKS:
         raise DocumentTooLarge("owner chunk quota exceeded")
     vectors = embedder.embed([c.text for c in chunks])
-    store.replace(chunks, vectors, region)
+    store.replace(chunks, vectors, region, expected)
     return IngestResult(
         doc_id=doc_id,
         pages=len(pages),
