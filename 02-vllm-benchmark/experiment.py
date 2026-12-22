@@ -174,7 +174,12 @@ def compare(baseline, candidate):
             ):
                 value = r[field]
                 if (
-                    not isinstance(value, (float, int))
+                    isinstance(value, bool)
+                    or not isinstance(value, (float, int))
+                    or (
+                        field in ("errors", "gsm8k_errors")
+                        and not isinstance(value, int)
+                    )
                     or not math.isfinite(value)
                     or value < 0
                 ):

@@ -12,6 +12,17 @@ import experiment as exp
 
 
 class ExperimentTests(unittest.TestCase):
+    def test_invalid_numeric_metrics_are_rejected(self):
+        base = exp.read(Path(__file__).parent / "results", allow_legacy=True)
+        key = next(iter(base))
+        for field, value in (
+            ("gsm8k_accuracy", True),
+            ("errors", False),
+            ("gsm8k_errors", 0.5),
+        ):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                exp.compare(base, {**base, key: {**base[key], field: value}})
+
     def test_history_and_regressions(self):
         base = exp.read(Path(__file__).parent / "results", allow_legacy=True)
         self.assertEqual(len(base), 12)
