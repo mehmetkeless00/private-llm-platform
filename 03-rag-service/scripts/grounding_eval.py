@@ -71,6 +71,13 @@ def export(rows, path):
             )
 
 
+def require_attestation(r):
+    if r.get("attested") is not True or not all(
+        isinstance(r.get(k), str) and r[k].strip() for k in ("reviewer", "reason")
+    ):
+        raise ValueError("a decision requires reviewer, reason and explicit attestation")
+
+
 def reviewed(rows, reviews):
     inputs = {r["id"]: r for r in rows}
     selected = []
@@ -79,13 +86,9 @@ def reviewed(rows, reviews):
             raise ValueError("unknown ID or changed evidence, question or answer")
         if r["decision"] in ("unreviewed", "uncertain"):
             continue
-        if (
-            r["decision"] not in ("supported", "needs_review")
-            or r.get("attested") is not True
-            or not r["reviewer"].strip()
-            or not r["reason"].strip()
-        ):
-            raise ValueError("a decision requires reviewer, reason and explicit attestation")
+        if r["decision"] not in ("supported", "needs_review"):
+            raise ValueError("invalid decision")
+        require_attestation(r)
         selected.append({**blinded(r), "expected": r["decision"]})
     return selected
 
@@ -130,7 +133,11 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--export", type=Path)
     group.add_argument("--reviews", type=Path)
-    parser.add_argument("--split", choices=["development", "additional"])
+    parser.add_argument(
+        "--split",
+        choices=["development", "additional"],
+        help="Original Phase 2 group. Both groups are now development data.",
+    )
     args = parser.parse_args()
     rows = load(DATA)
     subset = {r["id"] for r in rows if not args.split or r["split"] == args.split}
@@ -144,7 +151,17 @@ def main():
     rows = [r for r in rows if r["id"] in subset]
     if not rows:
         parser.error("no decisions available for this selection")
-    print(json.dumps({"basis": label, "split": args.split or "all", **compare(rows)}, indent=2))
+    print(
+        json.dumps(
+            {
+                "basis": label,
+                "usage": "development",
+                "phase2_split": args.split or "all",
+                **compare(rows),
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
