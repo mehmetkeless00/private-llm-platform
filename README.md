@@ -11,6 +11,15 @@ training) ran on **free Kaggle T4s: total GPU spend $0**. The module folders con
 **Demo:** [the platform in seven screens](DEMO.md): GitOps, a cited RAG answer, fine-tuned
 extraction, gateway limits, Grafana under load, and the network policies.
 
+## Engineering evidence
+
+- [Local validation record](docs/local-validation.md) with isolated recovery and retrieval measurements
+- [Storage recovery runbook](05-platform/RECOVERY.md) for Qdrant and PostgreSQL
+- [Benchmark manifests and regression checks](02-vllm-benchmark/README.md#reproduction-and-regression-checks)
+- [Monitoring and dashboards](05-platform/README.md#day-4-monitoring)
+- [Manual review protocol](03-rag-service/data/review/README.md) with 70 unlabelled cases
+- [Web console design](docs/web-console.md) for a future implementation
+
 ## Architecture
 
 ```mermaid
@@ -52,7 +61,7 @@ The model never leaves the company network: Ollama or vLLM serve open-weight mod
 |---|---|---|---|
 | 1 | [`01-ollama-api`](01-ollama-api/) | FastAPI over Ollama: streaming, OpenAI-compatible endpoint, API keys, Prometheus metrics, load test | Parallel slots 1 → 4: TTFT p50 at 4 users **15.7 s → 0.22 s**, throughput **2.1×** |
 | 2 | [`02-vllm-benchmark`](02-vllm-benchmark/) | vLLM on a T4: FP16 vs AWQ vs GPTQ, throughput/latency at 1-64 users + GSM8K quality | AWQ: **3.8×** faster decode at 1 user, **535 tok/s** at 64 users, quality within 0.5 pt of FP16 |
-| 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, [claim and citation checks](03-rag-service/README.md#citation-checks-and-review), 54 retrieval questions and 60 synthetic grounding cases | hit@5 **0.90 → 1.00**, correct answers **87.5% → 93.8%** at the service's k=4 (95.8% with k=8), Claude review (AI) |
+| 3 | [`03-rag-service`](03-rag-service/) | RAG over 27 public tenancy/real-estate documents (4 jurisdictions): hybrid BM25 + dense, region filter, [claim and citation checks](03-rag-service/README.md#citation-checks-and-review), 54 pipeline questions and 60 synthetic grounding development cases | hit@5 **0.90 → 1.00**, correct answers **87.5% → 93.8%** at the service's k=4 (95.8% with k=8), Claude review (AI) |
 | 4 | [`04-fine-tuning`](04-fine-tuning/) | Listing → JSON extraction (UCI dataset, 3,000 train): baselines, QLoRA on a T4, eval, merge for Ollama | Hallucination **45% → 24% → 1.4%** (zero-shot → 5 retrieved examples → QLoRA); F1 **0.67 → 0.79 → 0.975**; 94 min on a free T4, 4.4 GB |
 | 5 | [`05-platform`](05-platform/) | Production images, Helm, Argo CD app-of-apps, CI to GHCR, kube-prometheus-stack, alerts, LiteLLM gateway | git → cluster 142 s, self-heal 2 s, TTFT alert fired under load; gateway 401/403/429/422 and `e2e.sh` 8/8 with RAG through the gateway |
 

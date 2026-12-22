@@ -258,7 +258,7 @@ The app chart adds (`templates/monitoring.yaml`):
 - **ServiceMonitors** for ollama-api (2 pods) and rag-service: all targets `up`.
 - **rag-service `/metrics`** (new): HTTP metrics + `rag_stage_duration_seconds{stage}`,
   which splits `/ask` into retrieval (embed + search) and generation (LLM).
-- **Grafana dashboard** "LLM platform" (12 panels) as a ConfigMap, loaded by the Grafana
+- **Grafana dashboard** "LLM platform" (16 panels including the gateway section) as a ConfigMap, loaded by the Grafana
   sidecar: RPS, 5xx ratio, latency p50/p95 per route, TTFT p50/p95, decode tokens/s and
   total generated tokens/s, in-flight generations, upstream errors, RAG stage latency, pod
   memory/CPU. Generated from Python (`files/dashboards/llm-platform.json`).
