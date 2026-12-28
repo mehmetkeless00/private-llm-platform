@@ -72,7 +72,6 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Prometheus `/metrics`: request count, latency histogram, TTFT, output tokens/s
 - [x] Async load-test script (concurrency 1/2/4/8); observe `OLLAMA_NUM_PARALLEL` effect
 - ✅ Load-test table (p50/p95 latency vs concurrency) in `01-ollama-api/README.md`
-- [x] Milestone interview (3 questions)
 
 ### Day 6 — Buffer + GPU-day prep
 - [x] Catch up on anything unfinished
@@ -115,7 +114,6 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] `02-vllm-benchmark/README.md`: setup, tables, plots, conclusions & recommendations
       ("which variant would I deploy and why"), comparison with local Ollama numbers
 - ✅ Published benchmark report with plots
-- [x] Milestone interview (3 questions)
 
 ### Day 5 — RAG foundations
 - [x] Install Colima + Docker CLI (limit VM to ~3 GB RAM); run Qdrant container (done in Week 3 Day 5: VM 2 GB, Qdrant in compose)
@@ -160,7 +158,6 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Tests, `docker-compose.yml` (rag-service + Qdrant), `.env.example` (64 tests; health checks, 503 when Qdrant is down, smoke test script)
 - [x] `03-rag-service/README.md` with architecture sketch and eval results
 - ✅ `docker compose up` → upload → ask works from a clean checkout (verified on Colima: smoke test PASS, data survives restart)
-- [x] Milestone interview (3 questions)
 
 ### Day 6 — Buffer
 - [x] Catch up; weekly recap in `NOTES.md` (score threshold tested, `unverified_numbers` in `/ask`; Week 2 + Week 3 recaps)
@@ -201,7 +198,6 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Error analysis: which fields improved, failure examples, overfitting signs (remaining city errors mostly label noise)
 - [x] `04-fine-tuning/README.md`: dataset, training config, loss curves, results table, cost, "fine-tune vs RAG" conclusion
 - ✅ Published fine-tuning report
-- [x] Milestone interview (3 questions) (few-shot vs fine-tuning, QLoRA memory, why the LoRA was slower per request)
 
 ### Day 6 — Buffer (or 🟣 second training run if Day 4 failed/underperformed)
 - [x] Catch up; weekly recap in `NOTES.md` (+ `scripts/up.sh` rewritten as an idempotent bootstrap: cluster → images → secrets → Argo CD → root app)
@@ -239,7 +235,6 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [ ] Routes: local Ollama model; vLLM endpoint configured (used when a pod is up) (in the values: llama3.2-3b + nomic-embed-text; vLLM route commented)
 - [x] Virtual keys per team, RPM/TPM rate limits, budgets; LiteLLM metrics in Grafana (keys/RPM/budgets verified live by `gateway/smoke.sh`: 401/429/403/422; Prometheus scrapes the gateway; 4 gateway panels in the "LLM platform" dashboard: requests by team/status, latency p95, spend, remaining budget)
 - ✅ No key → 401; over limit → 429; valid key → answer
-- [x] Milestone interview (3 questions) (single owner in GitOps, TTFT vs throughput under queueing, why limits live in the gateway)
 
 ### Day 6 — Buffer
 - [x] Catch up; weekly recap in `NOTES.md` (+ `scripts/up.sh` rewritten as an idempotent bootstrap: cluster → images → secrets → Argo CD → root app)
@@ -270,12 +265,6 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - [x] Tag `v1.0` (GitHub release with the results table)
 - [x] Security review, findings verified live: NetworkPolicies (gateway is now the only path to the model), `pip-audit` in CI, Dependabot, gitleaks + trivy (images patched, Qdrant/Postgres hardened) (`05-platform/README.md` → Network policies)
 - ✅ CI green, release tagged
-
-### Day 5 — LinkedIn & interview prep  🏁 Final milestone
-- [ ] LinkedIn post (problem, what you built, 2-3 numbers, link to repo + demo screenshots)
-- [ ] 3-4 CV bullet points with measured results
-- [ ] Final mock interview across all phases
-- ✅ Post published
 
 ### Day 6 — Buffer / wrap-up
 - [ ] Final recap in `NOTES.md`, list of next steps (multi-GPU, autoscaling, guardrails, EFK/Loki)

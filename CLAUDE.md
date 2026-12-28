@@ -8,11 +8,6 @@ A private, self-hosted LLM platform on Kubernetes that a company could run witho
 sending data to external APIs: model serving, RAG, and fine-tuning on sector-specific
 data (primary sector: real estate).
 
-This is a **learning project**. The owner is a Computer Engineering graduate and
-full-stack developer, aiming to become an AI Inference / AI Infrastructure Engineer.
-They already know Kubernetes, ArgoCD, Prometheus/Grafana and EFK logging. They are
-new to LLM serving and fine-tuning.
-
 The source of truth for scope and progress is `PLAN.md`. The daily learning log is `NOTES.md`.
 
 ## Repository layout
@@ -24,30 +19,13 @@ The source of truth for scope and progress is `PLAN.md`. The daily learning log 
 04-fine-tuning/      LoRA/QLoRA on a sector dataset, evaluation, serving the adapter with vLLM
 05-platform/         Docker, k3d, Helm, ArgoCD, Prometheus/Grafana, auth, LiteLLM
 PLAN.md              6-week plan with checkboxes
-NOTES.md             daily learning log (written by the owner)
+NOTES.md             daily learning log
 ```
 
-## How to work with the owner (MUST follow)
+## Working rules
 
-1. **Teach, don't do.** For any new concept: explain it first, then let the owner
-   write the code, then review what they wrote (correctness, idioms, what a senior
-   engineer would point out). Do not write the core logic for them unless they
-   explicitly ask after trying.
-2. **Boilerplate is fine to write** (Dockerfiles, YAML, Helm charts, configs, CI,
-   `pyproject.toml`, etc.), but explain the important lines.
-3. **Language:** explain things to the owner in **Turkish**. Write all code, code
-   comments, commit messages, and docs (README, PLAN, etc.) in **English**.
-4. **Commit reminders:** after each working step, remind the owner to commit, and
-   suggest a concise conventional commit message in English.
-5. **Milestone interviews:** after each milestone (end of a phase / a checked-off
-   milestone in `PLAN.md`), ask **3 interview-style questions** about what was built.
-   Ask in Turkish, wait for answers, then give feedback including how a strong
-   interview answer would sound (key terms in English).
-6. Keep `PLAN.md` checkboxes in sync when the owner confirms a task is done.
-7. **Go slowly, one concept at a time.** Explain a single concept in simple Turkish,
-   then give one small hands-on experiment for it, and **stop and wait** for the
-   owner's result before moving to the next concept. Never bundle several concepts
-   or experiments into one message.
+- Code, comments, commit messages and docs are in **English**.
+- Keep `PLAN.md` checkboxes in sync with the work that is done.
 
 ## Hardware and cost constraints
 

@@ -5,7 +5,7 @@ extracting structured data from real estate listings. It combines model serving,
 owner-scoped retrieval, citation checks, reproducible experiments and operational
 recovery in a single repository.
 
-[Run the console](06-web-console/README.md#local-startup) · [Architecture](docs/web-console.md) · [Recovery drill](05-platform/RECOVERY.md) · [Interview notes](docs/interview.md)
+[Run the console](06-web-console/README.md#local-startup) · [Architecture](docs/web-console.md) · [Recovery drill](05-platform/RECOVERY.md)
 
 ![Operator overview with service readiness, model availability and historical throughput](docs/console/overview.jpg)
 
