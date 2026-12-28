@@ -325,10 +325,13 @@ reranker (`app/rerank.py`, MiniLM via fastembed/ONNX, no PyTorch). Upload takes 
 
 | Answers (llama3.2:3b) | dense k=4 | hybrid+region k=4 | hybrid+region k=8 |
 |---|---|---|---|
-| correct (manual) | 87.5% | 93.8% | 95.8% |
+| correct (Claude assessment) | 87.5% | 93.8% | 95.8% |
 | correct (3B judge) | 58.3% | 68.8% | 77.1% |
 | gold page in prompt | 89.6% | 100% | 100% |
 | s / question | 6.2 | 7.0 | 10.2 |
+
+Correction (2026-12-28): this log first called the correctness row "manual". Claude, an LLM,
+assessed the answers (`data/eval/manual_review.json`). No person has validated them yet.
 
 **Learned:**
 - Fix the failure you measured: the region filter targets the Day 3 "wrong jurisdiction"
@@ -425,14 +428,14 @@ RAG foundations: embeddings, cosine similarity, chunking, Qdrant. Milestone 2 do
 ## 2026-12-04 — Week 3 recap
 **Built:** `03-rag-service`: upload (PDF/HTML/text, `region`) → chunk → embed → Qdrant;
 `/ask` with hybrid search (dense + BM25, RRF), jurisdiction filter, optional cross-encoder
-reranker, cited answers, `unverified_numbers` warning. Eval set of 48 + 6 hand-written
+reranker, cited answers, `unverified_numbers` warning. Eval set of 48 + 6
 questions over 27 documents; retrieval and answer evals; Docker Compose (rag + Qdrant)
 verified on Colima. 66 tests. Milestone 3 done.
 
 | Key numbers | Baseline (dense) | Final default (hybrid+region) |
 |---|---|---|
 | retrieval hit@5 / MRR | 0.896 / 0.726 | 1.000 / 0.851 |
-| answers correct (manual, k=4) | 87.5% | 93.8% |
+| answers correct (Claude assessment, k=4) | 87.5% | 93.8% |
 | answers citing a gold page | 79.2% | 91.7% |
 | unanswerable refused | 5/6 | 5/6 |
 | retrieval latency / answer time | 27 ms / 6.2 s | 41 ms / 7.0 s |
@@ -443,7 +446,8 @@ verified on Colima. 66 tests. Milestone 3 done.
 2. Fix the failure you measured: "wrong jurisdiction" → a metadata filter beat fancier
    models. Hybrid search helps because dense and BM25 miss different questions.
 3. A small LLM judge must be calibrated: the 3B judge was usable with a reference, useless
-   for faithfulness. Manual review stays ground truth; rule checks (numbers) fill the gap.
+   for faithfulness. The Claude assessment is a provisional reference, not ground
+   truth; human validation is pending. Rule checks (numbers) fill part of the gap.
 4. Retrieval scores say "on topic", not "answer present": no threshold catches the
    stamp-duty hallucination; an answer-side check does.
 5. Containers: models stay on the host (no GPU in Docker on macOS); health checks that
