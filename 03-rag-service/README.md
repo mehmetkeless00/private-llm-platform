@@ -5,7 +5,7 @@ answers with citations, and retrieval/answer evaluation.
 
 Status: working API (upload, list, delete, ask with cited answers). Measured on an eval
 set of 54 questions (48 answerable, 6 unanswerable) over 27 documents: hybrid search + a
-jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and manually checked answer
+jurisdiction filter raised retrieval hit@5 from 0.90 to 1.00 and Claude-assessed answer
 accuracy from 87.5% to 93.8% at the default k=4 (95.8% with k=8, below). Runs with one command: `docker compose up` (API + Qdrant; Ollama stays on the host).
 
 ## Architecture
@@ -95,10 +95,10 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `scripts/download_corpus.py` | Download the documents listed in `../CORPUS.md` into `data/raw/` (git-ignored) + `manifest.json` |
 | `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set for each retrieval config → hit@k, MRR → `results/retrieval*.{csv,json}` |
 | `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, number grounding → `results/answers*.{csv,json}` |
-| `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
+| `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Calibration pairs with a known verdict → `results/judge_calibration.json` |
 | `scripts/eval_threshold.py` | Best-match scores (dense, reranker) for answerable vs unanswerable questions → `results/threshold.json` |
-| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + manual review, no new LLM calls |
-| `data/eval/manual_review.json` | Manual correctness review of every saved answer (the wrong ones, with reasons) |
+| `scripts/rescore_answers.py` | Re-score saved answers with current metrics + the saved Claude assessment, no new LLM calls |
+| `data/eval/manual_review.json` | Claude assessment of every saved answer (the wrong ones, with reasons) |
 | `data/eval/questions.jsonl` | Eval set: 48 answerable + 6 unanswerable questions with gold document + pages |
 
 ## Run
@@ -176,7 +176,7 @@ python scripts/eval_retrieval.py --label main          # 12 retrieval configs, ~
 python scripts/eval_answers.py --label hybrid-region-k4 --retrieval hybrid+region  # ~8 min
 ```
 
-**Eval set** (`data/eval/questions.jsonl`): 48 answerable questions written by hand from
+**Eval set** (`data/eval/questions.jsonl`): 48 answerable questions based on
 the downloaded documents (England 20, US 8, Australia 11, New Zealand 9),
 each naming its jurisdiction and with a gold `doc_id` + page list. When the
 same fact is stated in several documents (e.g. the tenant and the landlord guide to the
@@ -260,12 +260,14 @@ uploaded without a region so that it matches every question.
 ### Answer quality (Day 4)
 
 Full pipeline (retrieve → llama3.2:3b → cited answer) on all 54 questions
-(`results/answers*.json`). Every answer was also read and checked by hand
-(`data/eval/manual_review.json`).
+(`results/answers*.json`). Claude, an LLM, compared every saved answer with the
+gold answer and the source page (`data/eval/manual_review.json`). The file name and the
+`manual_correct` fields are historical: they record AI assessments. Independent human
+validation is pending.
 
 | | dense, k=4 | hybrid+region, k=4 | hybrid+region, k=8 |
 |---|---|---|---|
-| **Correct (manual review)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
+| **Correct (Claude assessment)** | 87.5% (42/48) | 93.8% (45/48) | **95.8% (46/48)** |
 | Correct (LLM judge) | 58.3% | 68.8% | 77.1% |
 | Gold page in the prompt | 89.6% | 100% | 100% |
 | Cited a gold page | 79.2% | 91.7% | 95.8% |
@@ -294,11 +296,11 @@ Findings:
 
 **Can a 3B model be the judge?** (`scripts/judge_calibration.py`)
 
-- **With a reference answer: usable but strict.** 7/8 on hand-labelled pairs. On the real
-  runs it agreed with the manual review 71-81% of the time, never passed a wrong answer
+- **With a reference answer: usable but strict.** 7/8 on calibration pairs. On the real
+  runs it agreed with the Claude assessment 71-81% of the time, never passed a wrong answer
   (0 false passes) but failed 9-14 correct ones (e.g. "within 10 days" vs gold "Within 10
-  days" with extra wording). It underestimates accuracy by ~20-30 points but ranks the
-  three runs in the same order as the manual review.
+  days" with extra wording). It scores 19-29 points lower but ranks the
+  three runs in the same order as the Claude assessment.
 - **Faithfulness without a reference: unusable.** Asked three different ways ("supported?",
   "same thing?", "anything not in the source?"), it gave the same verdict to all 6 pairs
   (3/6 = always-negative). So faithfulness is checked with a rule instead: every number in
@@ -307,7 +309,8 @@ Findings:
   without numbers and flags law names like "Act 2019".
 - Lesson: grading *against a reference* is a much easier task than judging *faithfulness*,
   and a small judge must be calibrated before its numbers mean anything. A larger judge
-  model (on the GPU day) is the fix; the manual review stays the ground truth here.
+  model (on the GPU day) is the fix; the Claude assessment is a provisional
+  reference, not ground truth.
 
 ### Refusing unanswerable questions (Day 6)
 
