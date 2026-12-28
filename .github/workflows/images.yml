@@ -37,11 +37,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
+          cache: ${{ github.event_name != 'pull_request' && 'pip' || '' }}
           cache-dependency-path: ${{ matrix.service }}/requirements.lock
       - run: pip install -r requirements.lock -e '.[dev]'
       - run: ruff check .
       - run: pytest -q
+      - name: Build and smoke check non-root runtime without pushing
+        run: |
+          docker build -t platform-ci:check .
+          docker run --rm --network none --read-only platform-ci:check python -c '
+          import os
+          from app.main import app
+          assert os.getuid() == 10001
+          assert {"/health", "/live", "/metrics"} <= {getattr(r,"path",None) for r in app.routes}'
       # Known vulnerabilities (PyPI advisory DB / OSV) in exactly what ships in the image.
       # --no-deps: the lock file already lists every package, pinned.
       - run: pip install pip-audit && pip-audit --no-deps --disable-pip -r requirements.lock

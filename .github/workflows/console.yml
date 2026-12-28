@@ -1,0 +1,35 @@
+name: web console
+on:
+  pull_request:
+    paths: ["06-web-console/**", "03-rag-service/app/**", "*/results/**", ".github/workflows/console.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: 06-web-console
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -r requirements.lock pytest==9.2.0 ruff==0.17.6
+      - run: |
+          pip check
+          ruff check .
+          ruff format --check .
+          python -m pytest -q
+          for f in console/static/*.js tests/browser.mjs; do node --check "$f"; done
+      - name: Browser and in-memory RAG integration
+        run: |
+          pip install -r ../03-rag-service/requirements.lock
+          CHROME="$(command -v google-chrome)" node tests/browser.mjs
+      - name: Build without publishing
+        run: docker build -f Dockerfile ..

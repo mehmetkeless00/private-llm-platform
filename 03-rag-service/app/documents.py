@@ -8,6 +8,24 @@ import io
 from html.parser import HTMLParser
 
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+
+MAX_PAGES = 300
+MAX_TEXT_INPUT_BYTES = 2_000_000
+MAX_TEXT_CHARS = 500_000
+
+
+class DocumentTooLarge(ValueError):
+    pass
+
+
+class InvalidDocument(ValueError):
+    pass
+
+
+def check_size(chars: int, pages: int) -> None:
+    if chars > MAX_TEXT_CHARS or pages > MAX_PAGES:
+        raise DocumentTooLarge("too many pages or characters")
 
 
 class UnsupportedDocument(ValueError):
@@ -35,6 +53,7 @@ class _HtmlSections(HTMLParser):
             if self.main_sections is None:
                 self.main_sections = [[]]
         elif tag == "h2" and not self.skip_depth:
+            check_size(0, len(self._target()))
             self._target().append([])  # new section starts with this heading
         if tag in self.BLOCK:
             self._add("\n")
@@ -67,14 +86,40 @@ class _HtmlSections(HTMLParser):
 def read_pages(filename: str, data: bytes) -> list[str]:
     name = filename.lower()
     if name.endswith(".pdf"):
-        reader = PdfReader(io.BytesIO(data))
-        # extract_text() returns "" for scanned pages (images, no text layer): no OCR here
-        return [page.extract_text() or "" for page in reader.pages]
+        try:
+            reader = PdfReader(io.BytesIO(data))
+            check_size(0, len(reader.pages))
+            pages = []
+            chars = 0
+            for page in reader.pages:
+                text = page.extract_text() or ""
+                chars += len(text)
+                check_size(chars, len(pages) + 1)
+                pages.append(text)
+            return pages
+        except DocumentTooLarge:
+            raise
+        except (
+            PyPdfError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            RecursionError,
+            OSError,
+        ) as exc:
+            raise InvalidDocument("cannot read PDF") from exc
+    if name.endswith((".html", ".htm", ".txt", ".md")) and len(data) > MAX_TEXT_INPUT_BYTES:
+        raise DocumentTooLarge("text or HTML input too large")
     if name.endswith((".html", ".htm")):
         parser = _HtmlSections()
         parser.feed(data.decode("utf-8", errors="replace"))
-        return parser.pages()
+        pages = parser.pages()
+        check_size(sum(map(len, pages)), len(pages))
+        return pages
     if name.endswith((".txt", ".md")):
         # Plain text has no pages: treat the whole file as page 1.
-        return [data.decode("utf-8", errors="replace")]
+        text = data.decode("utf-8", errors="replace")
+        check_size(len(text), 1)
+        return [text]
     raise UnsupportedDocument(f"unsupported file type: {filename} (use .pdf, .html, .txt or .md)")

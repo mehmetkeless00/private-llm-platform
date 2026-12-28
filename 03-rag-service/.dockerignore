@@ -10,5 +10,6 @@ data/
 qdrant_data/
 model_cache/
 results/
+outputs/
 scripts/
 tests/

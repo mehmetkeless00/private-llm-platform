@@ -46,14 +46,20 @@ rag() {
   body=$(jq -n --arg q "$QUESTION" '{question: $q}')
   start=$(date +%s)
   # answer, then each retrieved chunk: [n] document p.page, marked when the answer cites it
-  curl -s localhost:18001/ask -H 'Content-Type: application/json' -d "$body" | jq -r '
+  local binding
+  binding=$(kubectl -n llm get secret rag-api-keys -o go-template='{{index .data "RAG_API_KEYS" | base64decode}}' |
+    awk -v RS=, -F: '$1 == "demo" && $2 == "operator" && NF == 3 && !found {print $3; found=1}
+      END {if (!found) exit 1}')
+  printf 'Authorization: Bearer %s\n' "$binding" |
+    curl -s -H @- localhost:18001/ask -H 'Content-Type: application/json' -d "$body" | jq -r '
     if .answer == null then "ERROR: \(.detail // .)\n" | halt_error(1) else . end |
     "A: \(.answer)\n",
     "Sources (retrieved top 4, * = cited in the answer):",
     (.sources[] | "  \(if .cited then "*" else " " end) [\(.n)] \(.doc_id)  p.\(.page)"),
+    "Citation check (heuristic): \(.grounding.status // "unavailable")",
     (if (.unverified_numbers | length) > 0
-     then "\nNumbers in the answer not found in the cited text: \(.unverified_numbers | join(", "))"
-     else "\nEvery number in the answer appears in the cited text." end)' | fold -s -w 92
+     then "Figures needing review: \(.unverified_numbers | join(", "))"
+     else empty end)' | fold -s -w 92
   end=$(date +%s)
   echo "($((end - start)) s, llama3.2:3b on the laptop via the LiteLLM gateway)"
 }

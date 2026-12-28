@@ -10,8 +10,10 @@ models on the host.
 """
 
 import argparse
+import os
 import sys
 import time
+import uuid
 
 import httpx
 
@@ -49,10 +51,17 @@ def main() -> None:
     ap.add_argument("--wait", type=int, default=60, help="seconds to wait for /health")
     ap.add_argument("--keep", action="store_true", help="do not delete the test documents")
     args = ap.parse_args()
-    client = httpx.Client(base_url=args.url, timeout=180)
+    key = os.environ.get("RAG_API_KEY")
+    if not key:
+        sys.exit("Set RAG_API_KEY for a dedicated smoke-test user")
+    client = httpx.Client(
+        base_url=args.url, timeout=180, headers={"Authorization": f"Bearer {key}"}
+    )
+    suffix = uuid.uuid4().hex
+    docs = {f"{name}_{suffix}": spec for name, spec in DOCS.items()}
 
     print("health:", wait_healthy(client, args.wait))
-    for doc_id, (region, text) in DOCS.items():
+    for doc_id, (region, text) in docs.items():
         r = client.post(
             "/documents",
             files={"file": (f"{doc_id}.txt", text.encode(), "text/plain")},
@@ -70,15 +79,15 @@ def main() -> None:
     print("sources:", [(s["doc_id"], s["cited"]) for s in body["sources"]])
 
     if not args.keep:
-        for doc_id in DOCS:
+        for doc_id in docs:
             client.delete(f"/documents/{doc_id}").raise_for_status()
 
     problems = []
     if "60" not in body["answer"]:
         problems.append("answer does not say 60 days")
-    if cited != ["smoke_nsw"]:
+    if cited != [f"smoke_nsw_{suffix}"]:
         problems.append(f"expected only smoke_nsw cited, got {cited}")
-    if any(s["doc_id"] == "smoke_vic" for s in body["sources"]):
+    if any(s["doc_id"] == f"smoke_vic_{suffix}" for s in body["sources"]):
         problems.append("Victoria document retrieved for a NSW question (region filter)")
     if problems:
         sys.exit("FAIL: " + "; ".join(problems))

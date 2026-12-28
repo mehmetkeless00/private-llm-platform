@@ -5,6 +5,7 @@ A first, simple step. Per-team keys, budgets and rate limits come with LiteLLM i
 
 import os
 import secrets
+from typing import Annotated
 
 from fastapi import Header
 
@@ -24,11 +25,15 @@ class AuthError(Exception):
 def is_valid(key: str) -> bool:
     # compare_digest takes the same time whether the first or the last character differs,
     # so an attacker cannot guess a key character by character from response times.
-    return any(secrets.compare_digest(key, valid) for valid in API_KEYS)
+    return key.isascii() and any(
+        valid.isascii() and secrets.compare_digest(key, valid) for valid in API_KEYS
+    )
 
 
-async def require_api_key(authorization: str | None = Header(default=None)) -> None:
+async def require_api_key(authorization: Annotated[list[str] | None, Header()] = None) -> None:
     """FastAPI dependency. Fails closed: with no keys configured, every request is rejected."""
-    scheme, _, key = (authorization or "").partition(" ")
+    if not authorization or len(authorization) != 1:
+        raise AuthError
+    scheme, _, key = authorization[0].partition(" ")
     if scheme.lower() != "bearer" or not key or not is_valid(key):
         raise AuthError

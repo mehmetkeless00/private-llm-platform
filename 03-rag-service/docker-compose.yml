@@ -1,5 +1,5 @@
 # docker compose up -d --build   ->  RAG API on http://localhost:8001,
-#                                     Qdrant dashboard on http://localhost:6333/dashboard
+# Keep Qdrant private to the Compose network. Direct access bypasses document ownership.
 # Ollama runs on the host (Metal GPU); containers reach it via host.docker.internal.
 # Optional settings: copy .env.example to .env (compose reads it automatically).
 name: rag
@@ -7,8 +7,6 @@ name: rag
 services:
   qdrant:
     image: qdrant/qdrant:v1.20.3 # pinned: same minor version as qdrant-client
-    ports:
-      - "127.0.0.1:6333:6333" # localhost only: Qdrant has no auth here
     volumes:
       - qdrant_storage:/qdrant/storage # vectors survive `docker compose down`
     mem_limit: 512m # 8 GB laptop: Ollama needs most of the RAM
@@ -27,7 +25,9 @@ services:
     ports:
       - "127.0.0.1:${RAG_PORT:-8001}:8001"
     environment:
+      RAG_API_KEYS: ${RAG_API_KEYS:?Set RAG_API_KEYS before starting Compose}
       QDRANT_URL: http://qdrant:6333 # service name = hostname on the compose network
+      RAG_COLLECTION: ${RAG_COLLECTION:-rag_private_v1}
       OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
       CHAT_MODEL: ${CHAT_MODEL:-llama3.2:3b}
       EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}

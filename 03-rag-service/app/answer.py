@@ -1,12 +1,12 @@
 """Generation step of RAG: retrieved chunks -> numbered sources -> LLM answer with [n] citations."""
 
 import os
-import re
 
 import httpx
 
-from app.grounding import ungrounded_numbers
+from app.grounding import REFUSAL, references, validate
 from app.llm_backend import LLM_API, OLLAMA_URL, make_client  # noqa: F401 (scripts import OLLAMA_URL)
+from app.metrics import GROUNDING_SECONDS, observe_grounding
 
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "llama3.2:3b")
 NUM_CTX = 4096  # room for ~5 chunks of ~260 tokens + instructions + answer
@@ -21,8 +21,6 @@ Rules:
 - Only if the sources are about something else, reply exactly: I don't know based on the documents.
 - Be short: 1-4 sentences."""
 
-CITATION = re.compile(r"\[(\d+)\]")
-
 
 def build_messages(question: str, hits: list[dict]) -> list[dict]:
     """hits: results of ChunkStore.search (doc_id, page, text). Number = position + 1."""
@@ -34,14 +32,7 @@ def build_messages(question: str, hits: list[dict]) -> list[dict]:
 
 
 def cited_numbers(answer: str, n_sources: int) -> list[int]:
-    """Citation numbers used in the answer, in order, without duplicates. Numbers that point
-    to no source (the model invented [7] when there were 3) are dropped."""
-    seen: list[int] = []
-    for m in CITATION.finditer(answer):
-        n = int(m.group(1))
-        if 1 <= n <= n_sources and n not in seen:
-            seen.append(n)
-    return seen
+    return references(answer, n_sources)[0]
 
 
 def generate(messages: list[dict], client: httpx.Client | None = None, api: str = LLM_API) -> str:
@@ -76,13 +67,10 @@ def generate(messages: list[dict], client: httpx.Client | None = None, api: str 
 def answer(
     question: str, hits: list[dict], client: httpx.Client | None = None, api: str = LLM_API
 ) -> dict:
-    if not hits:
-        return {
-            "answer": "I don't know based on the documents.",
-            "sources": [],
-            "unverified_numbers": [],
-        }
-    text = generate(build_messages(question, hits), client, api)
+    text = generate(build_messages(question, hits), client, api) if hits else REFUSAL
+    with GROUNDING_SECONDS.time():
+        report = validate(text, [h["text"] for h in hits])
+    observe_grounding(report)
     used = cited_numbers(text, len(hits))
     sources = [
         {
@@ -95,10 +83,9 @@ def answer(
         }
         for i, h in enumerate(hits, 1)
     ]
-    # Numbers the user typed ("a £2 million home") are not claims of the model.
-    checked = [h["text"] for i, h in enumerate(hits, 1) if i in used] or [h["text"] for h in hits]
     return {
         "answer": text,
         "sources": sources,
-        "unverified_numbers": ungrounded_numbers(text, [*checked, question]),
+        "grounding": report,
+        "unverified_numbers": report["unverified_numbers"],
     }

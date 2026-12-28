@@ -3,7 +3,7 @@ import io
 import pytest
 from pypdf import PdfWriter
 
-from app.documents import UnsupportedDocument, read_pages
+from app.documents import InvalidDocument, UnsupportedDocument, read_pages
 from app.ingest import ingest
 
 
@@ -52,9 +52,10 @@ def test_search_can_filter_by_document(embedder, store):
     assert {h["doc_id"] for h in hits} == {"b"}
 
 
-def test_empty_pdf_ingests_zero_chunks(embedder, store):
-    result = ingest("scan", "scan.pdf", blank_pdf(3), embedder, store)
-    assert (result.pages, result.empty_pages, result.chunks) == (3, 3, 0)
+def test_empty_pdf_rejected(embedder, store):
+    with pytest.raises(InvalidDocument):
+        ingest("scan", "scan.pdf", blank_pdf(3), embedder, store)
+    assert store.count() == 0
 
 
 HTML = b"""<html><head><title>T</title><script>var x = 1;</script></head><body>

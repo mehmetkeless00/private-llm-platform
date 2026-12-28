@@ -11,13 +11,18 @@
 set -euo pipefail
 export PATH=/opt/homebrew/bin:$PATH
 GW=http://localhost:24000 RAG=http://localhost:28001 PROM=http://localhost:29090
-DOC=e2e_test_policy
+DOC="e2e_$(openssl rand -hex 12)"
+created=false
+rag_key=$(kubectl -n llm get secret rag-api-keys -o go-template='{{index .data "RAG_API_KEYS" | base64decode}}' |
+    awk -v RS=, -F: '$1 == "demo" && $2 == "operator" && NF == 3 && !found {print $3; found=1}
+      END {if (!found) exit 1}')
+rag_curl() { printf 'Authorization: Bearer %s\n' "$rag_key" | curl -H @- "$@"; }
 
 pids=()
 cleanup() {
   [[ -n "${KEY:-}" ]] && curl -s -X POST "$GW/key/delete" -H "Authorization: Bearer $MASTER" \
     -H 'Content-Type: application/json' -d "{\"keys\":[\"$KEY\"]}" >/dev/null || true
-  curl -s -X DELETE "$RAG/documents/$DOC" >/dev/null || true
+  "$created" && rag_curl -s -X DELETE "$RAG/documents/$DOC" >/dev/null || true
   kill "${pids[@]}" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -57,6 +62,9 @@ reply=$(curl -s "$GW/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Co
 check "team key -> chat answer" "$(ok test -n "$reply")" "\"$reply\""
 
 echo "== 2. RAG: upload -> cited answer"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$RAG/documents")
+check "RAG without key -> 401" "$(ok test "$code" = 401)" "($code)"
+[[ "$code" == 401 ]] || exit 1
 spend_before=$(rag_spend)
 tmp=$(mktemp -d)
 cat > "$tmp/$DOC.txt" <<'EOF'
@@ -66,10 +74,12 @@ Tenants of Harbourview Lettings may keep at most two cats or one dog per flat.
 A pet deposit of 350 pounds is required and is returned within 21 days after the tenancy ends.
 Reptiles are not allowed in any Harbourview Lettings property.
 EOF
-code=$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$tmp/$DOC.txt" -F "doc_id=$DOC" "$RAG/documents")
+code=$(rag_curl -s -o /dev/null -w '%{http_code}' -F "file=@$tmp/$DOC.txt" -F "doc_id=$DOC" "$RAG/documents")
 rm -rf "$tmp"
 check "upload -> 201" "$(ok test "$code" = 201)" "($code)"
-out=$(curl -s "$RAG/ask" -H 'Content-Type: application/json' \
+[[ "$code" == 201 ]] || exit 1
+created=true
+out=$(rag_curl -s "$RAG/ask" -H 'Content-Type: application/json' \
   -d '{"question":"How much is the pet deposit at Harbourview Lettings?","doc_id":"'"$DOC"'"}')
 ans=$(jq_ 'd["answer"]' <<<"$out")
 cited=$(jq_ 'any(s["cited"] for s in d["sources"])' <<<"$out")

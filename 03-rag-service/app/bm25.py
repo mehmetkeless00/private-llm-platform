@@ -49,6 +49,8 @@ class BM25:
         doc_id: str | None = None,
         regions: list[str] | None = None,
     ) -> list[dict]:
+        if not self.avg_len:
+            return []
         terms = tokenize(query)
         scored = []
         for i, c in enumerate(self.chunks):

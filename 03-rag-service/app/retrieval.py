@@ -52,6 +52,7 @@ class Retriever:
             raise ValueError("config.rerank needs a reranker")
         self.embedder, self.store, self.config, self.reranker = embedder, store, config, reranker
         self._bm25: BM25 | None = None
+        self._versions: set[str] = set()
 
     def invalidate(self) -> None:
         """Call after an upload or delete: the BM25 index is rebuilt on the next search."""
@@ -59,20 +60,23 @@ class Retriever:
 
     @property
     def bm25(self) -> BM25:
-        if self._bm25 is None:
+        versions = {m["active"] for m in self.store.manifests()}
+        if self._bm25 is None or versions != self._versions:
             self._bm25 = BM25(self.store.all_chunks())
+            self._versions = versions
         return self._bm25
 
     def search(self, question: str, k: int, doc_id: str | None = None) -> list[dict]:
         cfg = self.config
         regions = detect_regions(question) if cfg.region_filter else None
         n = max(k, cfg.candidates) if (cfg.rerank or cfg.mode == "hybrid") else k
+        vector = self.embedder.embed_one(question) if cfg.mode in ("dense", "hybrid") else None
         lists = []
-        if cfg.mode in ("dense", "hybrid"):
-            vector = self.embedder.embed_one(question)
-            lists.append(self.store.search(vector, k=n, doc_id=doc_id, regions=regions))
-        if cfg.mode in ("bm25", "hybrid"):
-            lists.append(self.bm25.search(question, k=n, doc_id=doc_id, regions=regions))
+        with self.store.lock:
+            if vector is not None:
+                lists.append(self.store.search(vector, k=n, doc_id=doc_id, regions=regions))
+            if cfg.mode in ("bm25", "hybrid"):
+                lists.append(self.bm25.search(question, k=n, doc_id=doc_id, regions=regions))
         hits = rrf(lists) if len(lists) > 1 else lists[0]
         if cfg.rerank:
             hits = self.reranker.rerank(question, hits)

@@ -21,6 +21,18 @@ metadata:
   name: {{ $name }}
   labels: {{- include "llm-platform.labels" $ctx | nindent 4 }}
 spec:
+  {{- if eq $name "web-console" }}
+  {{- if ne (int $app.replicas) 1 }}
+  {{- fail "web-console requires one replica for in-memory sessions" }}
+  {{- end }}
+  strategy: {type: Recreate}
+  {{- end }}
+  {{- if eq $name "rag-service" }}
+  {{- if ne (int $app.replicas) 1 }}
+  {{- fail "rag-service requires one writer replica for document publication" }}
+  {{- end }}
+  strategy: {type: Recreate}
+  {{- end }}
   replicas: {{ $app.replicas }}
   selector:
     matchLabels: {{- include "llm-platform.selector" $ctx | nindent 6 }}
@@ -73,14 +85,22 @@ spec:
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             {{- range $app.extraVolumes }}
-            - {name: {{ .name }}, mountPath: {{ .mountPath }}}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath }}
+              {{- if .secret }}
+              readOnly: true
+              {{- end }}
             {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
         {{- range $app.extraVolumes }}
         - name: {{ .name }}
+          {{- if .secret }}
+          secret: {secretName: {{ .secret }}, defaultMode: 0440}
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         {{- end }}
 ---
 apiVersion: v1

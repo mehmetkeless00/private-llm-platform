@@ -51,3 +51,16 @@ def test_no_keys_configured_rejects_everything(monkeypatch):
     monkeypatch.setattr("app.auth.API_KEYS", [])
     r = anonymous.get("/v1/models", headers={"Authorization": "Bearer test-key"})
     assert r.status_code == 401
+
+
+def test_duplicate_credentials_are_rejected():
+    headers = [("Authorization", "Bearer test-key"), ("Authorization", "Bearer second-key")]
+    assert anonymous.get("/v1/models", headers=headers).status_code == 401
+
+
+def test_non_ascii_credentials_are_rejected():
+    client = TestClient(app, raise_server_exceptions=False)
+    assert (
+        client.get("/v1/models", headers=[(b"authorization", b"Bearer invalid-\xff")]).status_code
+        == 401
+    )

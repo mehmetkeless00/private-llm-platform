@@ -1,6 +1,6 @@
 {{- if .Values.monitoring.enabled }}
 {{- range $name, $app := .Values.apps }}
-{{- if $app.enabled }}
+{{- if and $app.enabled (ne $name "web-console") }}
 {{- $ctx := dict "name" $name "root" $ }}
 ---
 # Prometheus scrapes /metrics of every pod behind the Service (job/service label = name)
@@ -18,7 +18,6 @@ spec:
       interval: {{ $.Values.monitoring.scrapeInterval }}
 {{- end }}
 {{- end }}
-{{- if .Values.monitoring.alerts.enabled }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -30,6 +29,13 @@ spec:
   groups:
     - name: llm-platform
       rules:
+        - record: platform:pvc_usage_ratio
+          expr: |
+            max by (namespace, persistentvolumeclaim) (
+              kubelet_volume_stats_used_bytes{namespace=~"{{ .Release.Namespace }}|{{ .Values.networkPolicy.gatewayNamespace }}",persistentvolumeclaim=~"qdrant-storage-qdrant-[0-9]+|data-litellm-postgres-[0-9]+"}
+              / clamp_min(kubelet_volume_stats_capacity_bytes, 1)
+            )
+{{- if .Values.monitoring.alerts.enabled }}
         # What users feel first when the model is overloaded: requests queue (Ollama runs
         # one generation at a time here), so the time to the first token grows.
         - alert: TimeToFirstTokenHigh
@@ -60,6 +66,33 @@ spec:
           annotations:
             summary: "{{ "{{" }} $labels.deployment {{ "}}" }} has no ready pod"
             description: "Readiness checks Ollama/Qdrant: the backend is likely down (host Ollama stopped?)."
+        - alert: PlatformStorageHigh
+          expr: platform:pvc_usage_ratio > {{ .Values.monitoring.alerts.storageRatio }}
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "Platform PVC usage exceeds the configured budget"
+            description: "Review free capacity and backup retention before the next snapshot."
+        - alert: PlatformStorageTelemetryMissing
+          expr: |
+            absent(platform:pvc_usage_ratio{namespace="{{ .Release.Namespace }}",persistentvolumeclaim=~"qdrant-storage-qdrant-.+"})
+            or absent(platform:pvc_usage_ratio{namespace="{{ .Values.networkPolicy.gatewayNamespace }}",persistentvolumeclaim=~"data-litellm-postgres-.+"})
+          for: 30m
+          labels: {severity: warning}
+          annotations:
+            summary: "Check PVC presence and kubelet volume statistics support"
+        - alert: PlatformRecoveryFailed
+          expr: time() - platform_recovery_last_failure_timestamp_seconds < 3600
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "Backup or restore failure recorded in the past hour"
+        - alert: RagIngestionBackendErrors
+          expr: sum(increase(rag_ingestion_failures_total{namespace="{{ .Release.Namespace }}",reason="backend"}[10m])) >= 3
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: "Repeated server errors while ingesting RAG documents"
 {{- end }}
 {{- if .Values.monitoring.dashboard }}
 ---
@@ -73,5 +106,7 @@ metadata:
 data:
   llm-platform.json: |-
 {{ .Files.Get "files/dashboards/llm-platform.json" | indent 4 }}
+  rag-operations.json: |-
+{{ .Files.Get "files/dashboards/rag-operations.json" | indent 4 }}
 {{- end }}
 {{- end }}

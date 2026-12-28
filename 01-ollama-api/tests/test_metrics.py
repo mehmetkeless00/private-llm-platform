@@ -79,3 +79,8 @@ def test_upstream_errors_are_counted(ollama):
     client.post("/chat", json={"message": "hi"})
     assert value("llm_upstream_errors_total", error_type="ConnectError") == before + 1
     assert value("llm_requests_in_flight") == 0
+
+
+def test_custom_method_is_not_a_metric_label():
+    client.request("PRIVATEALIAS", "/live")
+    assert "PRIVATEALIAS" not in client.get("/metrics").text
