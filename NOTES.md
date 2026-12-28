@@ -725,7 +725,7 @@ Numbers (5 listings → only "it runs", not a comparison):
 - Lessons: GitOps means one owner per object (Argo CD vs helm/up.sh); server-side defaults
   must be written explicitly or the app never syncs; queueing shows up first in TTFT; on an
   8 GB / small-SSD laptop the disk, not RAM, is the first wall — monitor it.
-- Open: LiteLLM deploy (disk), Milestone 5 interview, Loki (skipped, disk), GHCR pull secret
+- Open: LiteLLM deploy (disk), Loki (skipped, disk), GHCR pull secret
   (owner's token decision).
 
 ## 2026-12-05 night — Week 5, Day 5: LiteLLM gateway deployed
@@ -769,8 +769,6 @@ Numbers (5 listings → only "it runs", not a comparison):
   unmerged LoRA adds work to every decode step. Merge for one task; multi-LoRA for many.
 - Cost: $0 (Kaggle). Downloaded only the .tgz (results + adapter); the merged 6.4 GB model
   stays on Kaggle (laptop disk).
-- Milestone 4 interview: core intuitions right, answers too short. Use mechanism + my own
-  number + one trade-off.
 
 ## 2026-12-06 — Week 6, Days 2 and 4: README, CI for the platform, v1.0
 - New CI workflow `platform.yml`: shellcheck on every script, `helm lint`, and kubeconform
