@@ -153,7 +153,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 
 ### Day 4 — Improve & measure
 - [x] Experiments: chunk size, top-k, hybrid search (dense + BM25/sparse), small reranker (+ jurisdiction filter; default `hybrid+region`, hit@5 0.90 → 1.00)
-- [x] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation) (correct answers 87.5% → 93.8%, assessed by Claude, human validation pending; 3B judge fails faithfulness → rule-based number check)
+- [x] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation) (correct answers 87.5% → 93.8%, assessed by Claude, an LLM; 3B judge fails faithfulness → rule-based number check)
 - ✅ Comparison table: baseline vs each improvement
 
 ### Day 5 — Hardening  🏁 Milestone 3

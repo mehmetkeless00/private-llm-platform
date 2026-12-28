@@ -1,4 +1,4 @@
-"""Can llama3.2:3b be trusted as a judge? Hand-labelled pairs with a known verdict.
+"""Can llama3.2:3b be trusted as a judge? Calibration pairs with provisional labels.
 
 python scripts/judge_calibration.py     -> results/judge_calibration.json
 

@@ -15,7 +15,7 @@ Unanswerable questions are correct only if the model refuses.
 The judge is the same small local model (llama3.2:3b). scripts/judge_calibration.py showed
 it grades against a reference well but cannot judge faithfulness without one (it says
 "unsupported" to everything), hence the rule-based number check. Judge verdicts are also
-compared with a manual review (README). Raw output -> results/answers_<label>.json, one
+compared with Claude's assessment (README). Raw output -> results/answers_<label>.json, one
 summary row -> results/answers.csv.
 """
 

@@ -262,8 +262,8 @@ uploaded without a region so that it matches every question.
 Full pipeline (retrieve → llama3.2:3b → cited answer) on all 54 questions
 (`results/answers*.json`). Claude, an LLM, compared every saved answer with the
 gold answer and the source page (`data/eval/manual_review.json`). The file name and the
-`manual_correct` fields are historical: they record AI assessments. Independent human
-validation is pending.
+`manual_correct` fields are historical: they record this automated
+assessment, which no person has checked.
 
 | | dense, k=4 | hybrid+region, k=4 | hybrid+region, k=8 |
 |---|---|---|---|

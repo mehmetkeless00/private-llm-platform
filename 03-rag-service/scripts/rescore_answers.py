@@ -4,7 +4,7 @@ python scripts/rescore_answers.py dense-k4 hybrid-region-k4
 
 Retrieval is deterministic, so the chunks the model saw are rebuilt from data/raw and the
 number check runs again. If data/eval/manual_review.json lists the run, it also adds the
-manual correctness and how often the LLM judge agreed with it. Rewrites
+Claude assessment and how often the LLM judge agreed with it. Rewrites
 results/answers_<label>.json and rebuilds results/answers.csv from all saved runs.
 """
 

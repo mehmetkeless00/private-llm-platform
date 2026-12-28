@@ -331,7 +331,7 @@ reranker (`app/rerank.py`, MiniLM via fastembed/ONNX, no PyTorch). Upload takes 
 | s / question | 6.2 | 7.0 | 10.2 |
 
 Correction (2026-12-28): this log first called the correctness row "manual". Claude, an LLM,
-assessed the answers (`data/eval/manual_review.json`). No person has validated them yet.
+assessed the answers (`data/eval/manual_review.json`). No person has checked them.
 
 **Learned:**
 - Fix the failure you measured: the region filter targets the Day 3 "wrong jurisdiction"
@@ -446,8 +446,8 @@ verified on Colima. 66 tests. Milestone 3 done.
 2. Fix the failure you measured: "wrong jurisdiction" → a metadata filter beat fancier
    models. Hybrid search helps because dense and BM25 miss different questions.
 3. A small LLM judge must be calibrated: the 3B judge was usable with a reference, useless
-   for faithfulness. The Claude assessment is a provisional reference, not ground
-   truth; human validation is pending. Rule checks (numbers) fill part of the gap.
+   for faithfulness. The Claude assessment is an automated reference, not ground
+   truth. Rule checks (numbers) fill part of the gap.
 4. Retrieval scores say "on topic", not "answer present": no threshold catches the
    stamp-duty hallucination; an answer-side check does.
 5. Containers: models stay on the host (no GPU in Docker on macOS); health checks that
@@ -812,7 +812,7 @@ Numbers (5 listings → only "it runs", not a comparison):
 - Lesson: a fresh install on a slow network tests things a warm cluster never does.
 
 ## 2026-12-06 — Week 6: security review (after "AI checked it, it's safe")
-- Reviewed the repo myself first, then verified every finding live from a throwaway pod.
+- Reviewed the repo with Claude Code, then tested every finding live from a throwaway pod.
 - Found: Ollama reachable directly from any pod (gateway keys/budgets bypassable), rag-service
   and Qdrant with no auth, LiteLLM `/metrics` open, no dependency scanning.
 - Fixed with NetworkPolicies (default deny + allow-lists in `llm` and `gateway`, "anything
