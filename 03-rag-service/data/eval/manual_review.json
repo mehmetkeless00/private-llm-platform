@@ -1,5 +1,5 @@
 {
-  "_about": "Manual correctness review of saved answers (results/answers_<label>.json), done by reading every answer against the gold answer and the source page. Listed ids are WRONG; every other answerable question in that run was judged correct. Used to check the LLM judge. Reviewer: Claude (owner to spot-check).",
+  "_about": "Correctness assessment of saved answers (results/answers_<label>.json) by Claude, an LLM, which compared every answer with the gold answer and the source page. No person has checked it. Listed ids are WRONG; every other answerable question in that run was judged correct. Used to check the LLM judge.",
   "dense-k4": {
     "q08": "90 days and the Victorian 'Notice of rent increase' form: wrong jurisdiction (England: 2 months, Form 4A)",
     "q15": "says 50 years for a flat (50 is for a house; flat = 90)",

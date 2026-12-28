@@ -243,8 +243,8 @@ The app chart adds (`templates/monitoring.yaml`):
 - **RAG quality and recovery** is an additional ten-panel dashboard. It shows
   grounding status, invalid tags, unsupported and conflicting claims, grounding
   and retrieval p95, failed uploads, PVC utilization and optional recovery events.
-  The generation timer includes validation. These are heuristic counters. Human
-  accuracy is measured separately. No per-owner or per-document labels are used.
+  The generation timer includes validation. These are heuristic counters,
+  not a measure of answer accuracy. No per-owner or per-document labels are used.
 - **Storage** uses kubelet volume statistics for Qdrant and the gateway database.
   `PlatformStorageHigh` fires above 80% for 10 minutes. The recording rule remains
   available with alerts muted. Local-path drivers may omit the series or report

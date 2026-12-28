@@ -147,13 +147,13 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ `/ask` returns an answer with correct, clickable sources
 
 ### Day 3 — Evaluation set & retrieval metrics
-- [x] Hand-write 40-50 questions with gold answers and gold source chunks/pages (48 + 6 unanswerable, 27 docs)
+- [x] Write 40-50 questions with gold answers and gold source chunks/pages (48 + 6 unanswerable, 27 docs)
 - [x] Eval script: hit@k, MRR for retrieval; save to `results/` (baseline hit@5 0.90, MRR 0.73)
 - ✅ Baseline retrieval metrics table
 
 ### Day 4 — Improve & measure
 - [x] Experiments: chunk size, top-k, hybrid search (dense + BM25/sparse), small reranker (+ jurisdiction filter; default `hybrid+region`, hit@5 0.90 → 1.00)
-- [x] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation) (manual 87.5% → 93.8%; 3B judge fails faithfulness → rule-based number check)
+- [x] Answer quality: citation correctness + LLM-as-judge faithfulness (note: 3B judge is weak; document the limitation) (correct answers 87.5% → 93.8%, assessed by Claude, an LLM; 3B judge fails faithfulness → rule-based number check)
 - ✅ Comparison table: baseline vs each improvement
 
 ### Day 5 — Hardening  🏁 Milestone 3
@@ -177,7 +177,7 @@ run → copy results to laptop → **terminate pod** → log spend in `NOTES.md`
 - ✅ Dataset chosen, `DATASET.md` documents source, license, size, task definition
 
 ### Day 2 — Dataset preparation + baseline
-- [x] Clean, dedupe, build chat-format examples (system/user/assistant JSON), token-length stats (99,492 → 89,572 near-duplicate groups; silver labels with 9 rules from manual review; p95 540 tokens, answer = 11% of tokens)
+- [x] Clean, dedupe, build chat-format examples (system/user/assistant JSON), token-length stats (99,492 → 89,572 near-duplicate groups; silver labels with 9 rules from reading examples; p95 540 tokens, answer = 11% of tokens)
 - [x] Split train / val / test (held-out test ~200 examples, never trained on) (3,000 / 300 / 200, one row per near-duplicate group, seed 42)
 - [x] Eval script against any OpenAI-compatible endpoint: JSON validity, field-level accuracy/F1 (`scripts/eval_extraction.py`, + hallucination rate; `scripts/analyze_errors.py`)
 - [x] Baseline: base model via Ollama on the test set (zero-shot) (F1 0.67, recall 0.89, **hallucination rate 46%**; pets F1 0.14; JSON mode fixes format, not hallucination)

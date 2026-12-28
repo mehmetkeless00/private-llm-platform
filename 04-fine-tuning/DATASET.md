@@ -51,8 +51,8 @@ answer is in the input itself, and the model has to learn *how* to read it.
 The structured columns came from the listing site, not from the text, and the text often
 leaves them out (table below). Training on values the text does not contain would teach the
 model to *guess*, which is the hallucination we want to remove. Labels made this way are
-"silver" labels (from data, checked by rules), not human-checked gold labels; a sample
-gets a manual check on Day 2.
+"silver" labels (from data, checked by rules), not gold labels: no person has checked
+them one by one.
 
 Amenities (27 fixed values such as Pool, Gym, Parking) are left out of version 1: the
 text-match check for them is loose, so the labels would be noisy.
@@ -97,7 +97,7 @@ Stats: `results/data_stats.json`.
 
 **Label rules, refined by reading examples** (`extraction/labels.py`, `tests/test_labels.py`):
 
-| Rule | Why (case found in manual review) |
+| Rule | Why (case found in the data) |
 |---|---|
 | Ignore everything after "More units available:" | Bedrooms and sq ft came from *other* units (sq ft label dropped for 6% of all listings) |
 | Room count: title first; else the body must give exactly one count | "Our one, 2 and 3 beds homes" + column 3 was labelled 3: about 1 in 4 bedroom labels (74% → 55% of listings) were this ambiguous |

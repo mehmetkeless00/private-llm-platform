@@ -94,7 +94,7 @@ scored 0.930 F1 for flagging answers that need review on 60 AI-labelled cases.
 Five false alarms and zero misses were recorded. Only 34 of 70 citation links
 passed the heuristic support check. The detector score and link precision answer
 different questions. The [70 independent cases](03-rag-service/data/review/README.md)
-remain unlabelled. Human evaluation is deferred.
+remain unlabelled, so no result here was checked by a person.
 
 **Release validation.** [Local evidence](docs/release-validation.md) separates
 the disposable storage drill, browser replay and offline regression checks from
@@ -113,3 +113,8 @@ live model performance.
   access requires TLS and identity integration. The console uses process-local
   sessions. Grounding remains heuristic. Review the [GitOps configuration](05-platform/argocd/apps/llm-platform.yaml)
   before merging chart changes because Argo CD tracks `main` automatically.
+
+## Development
+
+AI coding assistants, mainly Claude Code, were used during development. The measurements
+come from the scripts and raw result files in this repository.

@@ -155,7 +155,7 @@ is Week 3 in [`PLAN.md`](../PLAN.md). Candidate documents: [`CORPUS.md`](CORPUS.
 | `scripts/download_corpus.py` | Download the documents listed in `../CORPUS.md` into `data/raw/` (git-ignored) + `manifest.json` |
 | `scripts/eval_retrieval.py` | Ingest `data/raw/` into a fresh in-memory Qdrant, run the eval set for each retrieval config → hit@k, MRR → `results/retrieval*.{csv,json}` |
 | `scripts/eval_answers.py` | Full pipeline per question → answer, citations, LLM-judge correctness, claim checks → `results/answers_v2_<label>.json` and `results/answers_v2.csv` |
-| `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Hand-labelled pairs → `results/judge_calibration.json` |
+| `scripts/judge_calibration.py` | Is llama3.2:3b a usable judge? Calibration pairs with provisional labels → `results/judge_calibration.json` |
 | `scripts/eval_threshold.py` | Best-match scores (dense, reranker) for answerable vs unanswerable questions → `results/threshold.json` |
 | `scripts/rescore_answers.py` | Read-only replay of ordered, hash-checked v2 evidence |
 | `scripts/grounding_eval.py` | Paired comparison and blinded review of `data/eval/grounding_cases.jsonl` |
@@ -348,9 +348,10 @@ uploaded without a region so that it matches every question.
 ### Answer quality (Day 4)
 
 Full pipeline (retrieve → llama3.2:3b → cited answer) on all 54 questions
-(`results/answers*.json`). Claude assessed the saved answers
-(`data/eval/manual_review.json`). Historical `manual_correct` fields record AI assessments.
-Independent human validation is pending.
+(`results/answers*.json`). Claude, an LLM, compared every saved answer with the
+gold answer and the source page (`data/eval/manual_review.json`). The file name and the
+`manual_correct` fields are historical: they record this automated
+assessment, which no person has checked.
 
 | | dense, k=4 | hybrid+region, k=4 | hybrid+region, k=8 |
 |---|---|---|---|

@@ -4,12 +4,12 @@ A walkthrough with screenshots instead of a video. Each screen says what it show
 how to reproduce it. Everything ran on the 8 GB MacBook (k3d + Ollama); the fine-tuning
 results come from a free Kaggle T4.
 
-## 1. Architecture: no data leaves the company
+## 1. Architecture: self-hosted models
 
 See the diagram in the [root README](README.md#architecture). Teams and apps call one
 LiteLLM gateway with their own virtual key; the gateway and the RAG service run in
 Kubernetes; the models (Llama 3.2 3B and a local embedding model) run on the company's
-own hardware. Nothing is sent to an external API.
+own hardware. Model calls go to these local models, not to an external API.
 
 ## 2. GitOps: everything in the cluster comes from git
 
